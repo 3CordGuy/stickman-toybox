@@ -6,6 +6,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), read = f => fs.readFi
 const SIM = ['room', 'people', 'lines', 'world', 'body', 'brain', 'rope', 'food', 'fight', 'social', 'wants'].filter(f => fs.existsSync(path.join(here, 'src', f + '.js')));
 const font = fs.readFileSync(path.join(here, 'vendor/caveat-brush.woff2')).toString('base64');
 const parts = {
+  '/*ICON*/': Buffer.from(read('art/icon.svg')).toString('base64'),
   '/*FONT*/': `  @font-face { font-family: "Caveat Brush"; src: url(data:font/woff2;base64,${font}) format("woff2"); }`,
   '/*PLANCK*/': read('vendor/planck.min.js').replace(/\/\/# sourceMappingURL=.*/, '').trim(),
   '/*SIM*/': SIM.map(f => read(`src/${f}.js`).trim()).join('\n\n'),

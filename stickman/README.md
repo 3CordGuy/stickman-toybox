@@ -13,6 +13,7 @@ The source for `../stickman-ragdoll.html`. Edit the files here, then rebuild. Ch
 | `src/body.js` | One ragdoll: segments, joints, muscles |
 | `src/brain.js` | One mind: balance, reflexes, getting up, playing, deciding |
 | `src/wants.js` | **What they want**: the five needs, what everything in the room is good for (`WORTH`), and choosing |
+| `art/art.mjs` | Draws the favicon and the share image. `og.png` and `touch.png` are screenshots of what it makes; the page links to them on the live site |
 | `src/rope.js` | Ropes, tied at both ends or cut loose at one (`sim.cutRope`, `sim.tieRope`): the physics, and walking, climbing, hanging from and swinging on them |
 | `src/food.js` | Food: what each kind is worth (`FOODS`), seeing it, fetching it and eating it |
 | `src/fight.js` | Fighting: punches and kicks (`MOVES`), wrestling and throws, using the ball or a crate, running away and chasing |
