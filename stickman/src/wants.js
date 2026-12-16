@@ -34,6 +34,7 @@ const WORTH = {
   monkey:   { fun: 0.45, pride: 0.4, risk: 0.2, effort: 0.45, icon: 'star' },
   shimmy:   { pride: 0.5, fun: 0.3, risk: 0.25, effort: 0.5, icon: 'star' },
   swing:    { fun: 1, risk: 0.3, effort: 0.25, icon: 'star' },
+  tarzan:   { fun: 1, pride: 0.6, risk: 0.35, effort: 0.2, icon: 'star' },
   // what he can do anywhere
   floor:    { rest: 0.6, icon: 'sleep' },
   stretch:  { rest: 0.14, fun: 0.04 },

@@ -311,7 +311,7 @@ function createSim(planck, opts = {}) {
   sim.reset = () => { for (const m of sim.men) m.home(); };
   /* everything out, new walls in, everybody back on their feet */
   sim.setArena = id => {
-    if (!ARENAS[id]) return; for (const m of sim.men) if (m.B.brawl) m.social.fight.finish(m.B.brawl, 'hand'); sim.release(); for (const b of sim.props) world.destroyBody(b); sim.props.length = 0; soft.length = 0; flung.length = 0; for (const m of sim.men) m.offRope(); sim.ropes.length = 0;
+    if (!ARENAS[id]) return; for (const m of sim.men) if (m.B.brawl) m.social.fight.finish(m.B.brawl, 'hand'); sim.release(); for (const b of sim.props) world.destroyBody(b); sim.props.length = 0; soft.length = 0; flung.length = 0; for (const m of sim.men) m.offRope(); sim.ropes.length = sim.fallen.length = 0;
     buildArena(id); sim.men.forEach((m, i) => { m.spawnX = ARENA.spawn[i % 2]; m.B.act = { name: 'idle', t: 0, dur: 1 }; m.B.vl = m.B.ledge = m.B.lc = null; m.home(); }); sim.startProps(); inWayAt = -1;
   };
   sim.startProps = () => { for (const [k, x, y, z, w, v] of ARENA.props) { if (k === 'rope') { sim.addRope(x, y, z, w, v); continue; } if (k === 'crate') sim.addCrate(x, y).setAngle(0); else if (k === 'ball') sim.addBall(x, y); else if (k === 'balloon') sim.addBalloon(x, y); else if (k === 'tramp') sim.addTrampoline(x, y); else if (k === 'food') sim.addFood(x, y); else if (k === 'ladder') { const L = LEDGES[x], b = sim.addLadder(hookX(L), LAD_HH); b.getUserData().hook = L; b.setStatic(); } } };

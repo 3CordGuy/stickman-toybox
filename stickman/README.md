@@ -13,7 +13,7 @@ The source for `../stickman-ragdoll.html`. Edit the files here, then rebuild. Ch
 | `src/body.js` | One ragdoll: segments, joints, muscles |
 | `src/brain.js` | One mind: balance, reflexes, getting up, playing, deciding |
 | `src/wants.js` | **What they want**: the five needs, what everything in the room is good for (`WORTH`), and choosing |
-| `src/rope.js` | Ropes: the physics, and walking, climbing, hanging from and swinging on them |
+| `src/rope.js` | Ropes, tied at both ends or cut loose at one (`sim.cutRope`, `sim.tieRope`): the physics, and walking, climbing, hanging from and swinging on them |
 | `src/food.js` | Food: what each kind is worth (`FOODS`), seeing it, fetching it and eating it |
 | `src/fight.js` | Fighting: punches and kicks (`MOVES`), wrestling and throws, using the ball or a crate, running away and chasing |
 | `src/social.js` | How they treat each other, and their scripted conversations (`CHATS`) |
@@ -59,6 +59,7 @@ They run without a browser and take seconds to a minute each.
     node stickman/test/fight.mjs          # who wins, what lands, how fights end
     node stickman/test/arenas.mjs all 3   # can they get from every level to every other?
     node stickman/test/rope.mjs 1         # tightrope, hand over hand, climbing, swinging, catching it
+    node stickman/test/vine.mjs 1         # a rope with one end cut: leaping for it, swinging, getting across
     node stickman/test/food.mjs 1         # do they see it, reach it, eat it, share it?
     node stickman/test/fight-button.mjs   # does "Fight!" always start one?
     node stickman/test/sit.mjs            # sitting down and getting up

@@ -1,0 +1,21 @@
+// A rope with one end cut: does it hang, can they leap for it, swing on it and get across?   node test/vine.mjs [failures to print]
+import { load, DT } from './load.mjs';
+const verb = +process.argv[2] || 0, opt = (m, v, d) => m.roper.options().find(o => o.verb === v && (!d || o.dir === d));
+const bare = (s, id) => { s.setArena(id); for (const b of [...s.props]) s.remove(b); for (const r of [...s.ropes]) s.removeRope(r); };
+const vine = (s, x, y, len) => { const r = s.addRope(x, y, x + 1, y, 1); s.cutRope(r, 'b'); s.tuneRope(r, (len - r.len) / 4); return r; };
+const run = (name, n, arena, setup, ok, T = 25) => { for (const who of [0, 1]) { let y = 0, t = 0; const bad = []; let top = 0; for (let k = 1; k <= n; k++) {
+  const s = load(k * 47); s.addMan(6.7); bare(s, arena); s.removeMan(s.men[1 - who]); const m = s.men[0], c = { ev: [], v: 0 }; Object.assign(c, setup(s, m)); const L = []; let last = '';
+  const N = (T, f) => { for (let i = 0; i < T / DT; i++) { s.step(DT); if (!Number.isFinite(m.B.com.x)) throw Error('nan'); c.ev.push(...s.events); s.events.length = 0; const B = m.B; if (B.rope && B.rope.mode === 'swing') c.v = Math.max(c.v, Math.abs(B.v.x)); const q = B.st + (B.rope ? '.' + B.rope.mode : ':' + B.act.name); if (q !== last) { L.push(s.time.toFixed(1) + q + '@' + B.com.x.toFixed(1) + ',' + B.com.y.toFixed(1)); last = q; } if (f && f()) return true; } return false; };
+  N(1.6); const go = c.go && c.go(); const t0 = s.time, d = go !== false && N(T, () => ok(s, m, c)); top = Math.max(top, c.v); if (d) { y++; t += s.time - t0; } else bad.push('   #' + k + (go === false ? ' NO OPTION ' + m.roper.options().map(o => o.verb) : ' ' + L.join(' → ')).slice(0, 420)); }
+  console.log(name.padEnd(44), ['Stick', 'Twig '][who], `${y}/${n}`.padEnd(7), y ? (t / y).toFixed(1) + ' s' : '', top ? 'fastest ' + top.toFixed(1) + ' m/s' : ''); for (const b of bad.slice(0, verb)) console.log(b); } };
+const tryGo = (m, v, d) => () => { const o = opt(m, v, d); if (!o) return false; o.go(); }, stood = (m, x0, x1, y) => m.B.st === 'stand' && Math.abs(m.B.refY - y) < .2 && m.B.com.x > x0 && m.B.com.x < x1;
+run('hangs still, tail on the floor', 2, 'ring', (s, m) => ({ r: vine(s, 6, 4, 6) }), (s, m, c) => s.time > 6 && c.r.b.y > .6 && c.r.b.y < .8 && Math.abs(c.r.b.x - c.r.pts[22].px) < .002);
+run('swing from the floor, then off it', 10, 'ring', (s, m) => { vine(s, 6.8, 4.9, 2.9); m.place(5, .66); return { go: tryGo(m, 'swing') }; }, (s, m, c) => c.v > 1.8 && m.B.st === 'stand');
+run('tarzan: platform to platform', 10, 'treehouse', (s, m) => { vine(s, 9, 6.4, 3); m.place(7, 2.5); return { go: tryGo(m, 'tarzan', 1) }; }, (s, m) => stood(m, 9.9, 13.5, 2.35));
+run('tarzan: and back the other way', 10, 'treehouse', (s, m) => { vine(s, 9, 6.4, 3); m.place(11, 2.35); return { go: tryGo(m, 'tarzan', -1) }; }, (s, m) => stood(m, 5.5, 8.1, 2.5));
+run('tarzan: a 5 m alley', 10, 'rooftops', (s, m) => { vine(s, 5.4, 7.2, 4); m.place(3, 2.25); return { go: tryGo(m, 'tarzan', 1) }; }, (s, m) => stood(m, 6.1, 13.5, 2.4));
+run('climb a hanging one', 10, 'treehouse', (s, m) => { vine(s, 3.75, 2.75, 2.5); m.place(5.2, 0); return { go: tryGo(m, 'shimmy') }; }, (s, m) => stood(m, 0, 3.8, 2.35));
+run('thrown past one: swings on it', 10, 'ring', (s, m) => { vine(s, 7.4, 5.4, 3); return { go: () => { m.place(6.2, 2.6, 3, 1); } }; }, (s, m, c) => c.v > 1 && m.B.st === 'rope', 3);
+run('cut while hand over hand: hangs on', 10, 'rooftops', (s, m) => { const r = s.addRope(3.4, 4.3, 10.2, 4.4, 1.03); m.place(2.9, 2.3); return { go: tryGo(m, 'monkey', 1), r }; }, (s, m, c) => { if (!c.r.free && m.B.rope && m.B.rope.s > 2.4) { s.cutRope(c.r, 'b'); c.held = m.B.st === 'rope'; } return c.held && m.B.st === 'stand'; });
+run('cut the other end too: it drops', 4, 'ring', (s, m) => { const r = s.addRope(4, 4, 9, 4, 1.1); return { go: () => { s.cutRope(r, 'a'); s.cutRope(r, 'a'); } }; }, s => !s.ropes.length && !s.fallen.length, 4);
+run('tied up again', 4, 'ring', (s, m) => { const r = s.addRope(4, 4, 9, 4, 1.1); return { r, go: () => { s.cutRope(r, 'a'); for (let i = 0; i < 300; i++) s.step(DT); s.tieRope(r, 4, 4); } }; }, (s, m, c) => !c.r.free && c.r.a.x < c.r.b.x && Math.abs(c.r.slack - 1.1) < .03, 2);
