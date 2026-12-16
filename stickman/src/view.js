@@ -2,8 +2,34 @@
    DRAWING, INPUT AND SOUND
    ====================================================================== */
 const canvas = document.getElementById('stage'); let ctx = canvas.getContext('2d');
-const INK = '#15211f', FAR = '#4a625c', WALL = '#c4dbd0', WALL_LINE = '#afcabd', MASS = '#234a42', MASS_HI = '#2f5d53',
+const INK = '#15211f', FAR = '#4a625c',
       TAPE = '#f4bd22', PAPER = '#fffaf0', HOT = '#e2472a', CRATE = '#d99a55', CRATE_D = '#a96d31';
+/* each arena's colours, and whatever's behind it all */
+const THEMES = {
+  workshop: { wall: '#c4dbd0', line: '#afcabd', mass: '#234a42', top: '#2f5d53', text: '#86a89a' },
+  ring: { wall: '#e8d9c3', line: '#dac7ab', mass: '#3b3a52', top: '#58567a', text: '#b59d78', back: ringBack },
+  rooftops: { wall: '#c9bfd8', line: '#bcb0cf', mass: '#4a3550', top: '#6a4d70', text: '#8f7fa6', back: skyline },
+  treehouse: { wall: '#cfe3b8', line: '#bfd6a4', mass: '#5b4027', top: '#7c5a37', text: '#8ba66c', back: woods },
+};
+let WALL, WALL_LINE, MASS, MASS_HI, theme, tops = [];
+function dress() { theme = THEMES[ARENA.id] || THEMES.workshop; WALL = theme.wall; WALL_LINE = theme.line; MASS = theme.mass; MASS_HI = theme.top; document.documentElement.style.setProperty('--wall', WALL); document.documentElement.style.setProperty('--mass', MASS); topsOf(); }
+/* every stretch of surface that can be walked on, which reads a little lighter */
+function topsOf() {
+  tops = []; const S = SOLIDS.filter(s => s.kind !== 'wall' && s.kind !== 'ceiling'), xs = [...new Set(S.flatMap(s => [s.x0, s.x1]).map(x => +clamp(x, 0, WORLD.w).toFixed(4)))].sort((a, b) => a - b);
+  for (const s of S) for (let i = 0; i < xs.length - 1; i++) { const m = (xs[i] + xs[i + 1]) / 2; if (m < s.x0 || m > s.x1 || S.some(o => o !== s && m > o.x0 && m < o.x1 && o.y0 <= s.y1 + 0.001 && o.y1 > s.y1)) continue; const l = tops.at(-1); if (l && l.y === s.y1 && Math.abs(l.x1 - xs[i]) < 1e-3) l.x1 = xs[i + 1]; else tops.push({ x0: xs[i], x1: xs[i + 1], y: s.y1 }); }
+}
+function ringBack() {                                          // ropes, posts and a couple of spotlights
+  ctx.fillStyle = 'rgba(255,250,240,.35)'; for (const [x, a] of [[4.2, 0.9], [9.2, -0.9]]) { ctx.beginPath(); ctx.moveTo(X(x - 0.15), Y(WORLD.h)); ctx.lineTo(X(x + 0.15), Y(WORLD.h)); ctx.lineTo(X(x + a + 1.9), Y(0.66)); ctx.lineTo(X(x + a - 1.9), Y(0.66)); ctx.fill(); }
+  ctx.lineCap = 'round'; for (const [y, c] of [[1.15, '#d8694f'], [1.6, '#fffaf0'], [2.05, '#5f7fb8']]) { ctx.strokeStyle = c; ctx.lineWidth = S * 0.045; ctx.beginPath(); ctx.moveTo(X(3.62), Y(y)); ctx.quadraticCurveTo(X(6.7), Y(y - 0.05), X(9.78), Y(y)); ctx.stroke(); } ctx.fillStyle = '#8d8494'; for (const x of [3.56, 9.72]) ctx.fillRect(X(x), Y(2.2), S * 0.12, 1.56 * S);
+}
+function skyline() {                                           // the rest of the city, and the moon
+  ctx.fillStyle = '#f3ead2'; ctx.beginPath(); ctx.arc(X(11.3), Y(6.2), S * 0.55, 0, TAU); ctx.fill(); for (const [x, w, h, k] of [[0.2, 1.7, 5.1, 0], [2.2, 1.2, 4.2, 1], [3.7, 1.9, 5.7, 2], [5.9, 1.3, 3.7, 3], [7.4, 1.7, 4.9, 4], [9.4, 1.4, 4.1, 5], [11, 2.2, 5.2, 6]]) {
+    ctx.fillStyle = k % 2 ? '#b8abcb' : '#b1a3c6'; ctx.fillRect(X(x), Y(h), w * S, h * S); ctx.fillStyle = '#f4dfa0'; for (let i = 0; i < Math.floor(w / 0.42); i++) for (let j = 0; j < Math.floor(h / 0.62); j++) if ((i * 7 + j * 5 + k * 3) % 4 === 0) ctx.fillRect(X(x + 0.16 + i * 0.42), Y(h - 0.25 - j * 0.62), S * 0.17, S * 0.24); }
+}
+function woods() {                                             // two trunks and a lot of leaves
+  ctx.fillStyle = '#b98f63'; for (const [x, w] of [[0.75, 0.8], [6.45, 0.7], [12.3, 0.8]]) { ctx.beginPath(); ctx.moveTo(X(x - 0.18), Y(0)); ctx.quadraticCurveTo(X(x + 0.05), Y(2), X(x), Y(WORLD.h)); ctx.lineTo(X(x + w), Y(WORLD.h)); ctx.quadraticCurveTo(X(x + w - 0.05), Y(2), X(x + w + 0.18), Y(0)); ctx.fill(); }
+  for (const [x, y, r, c] of [[0.6, 7, 1.5, 0], [2.6, 7.3, 1.2, 1], [4.6, 7.5, 1.1, 0], [6.8, 7.1, 1.6, 1], [9, 7.5, 1.2, 0], [10.9, 7.3, 1.1, 1], [12.8, 7, 1.5, 0]]) { ctx.fillStyle = c ? '#a9cc85' : '#9ac277'; ctx.beginPath(); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; ctx.moveTo(X(x), Y(y)); ctx.arc(X(x + Math.cos(a) * r * 0.75), Y(y + Math.sin(a) * r * 0.5), r * 0.45 * S, 0, TAU); } ctx.fill(); ctx.beginPath(); ctx.ellipse(X(x), Y(y), r * S * 0.95, r * S * 0.8, 0, 0, TAU); ctx.fill(); }
+}
 const FONT = '"Caveat Brush", "Marker Felt", "Comic Sans MS", cursive';
 const calmMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -35,19 +61,13 @@ camera(true);
 function drawRoom() {
   ctx.fillStyle = WALL; ctx.fillRect(0, 0, W, H);
   // height marks: one line per metre, so a fall has a size
-  ctx.strokeStyle = WALL_LINE; ctx.fillStyle = '#86a89a'; ctx.lineWidth = 1.5; ctx.font = `${Math.max(13, S * 0.17)}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-  for (let m = 1; m < WORLD.h; m++) {
-    ctx.beginPath(); ctx.moveTo(X(0), Y(m)); ctx.lineTo(X(WORLD.w), Y(m)); ctx.stroke();
-    ctx.fillText(m + ' m', X(2.78), Y(m) - 2);
-  }
+  ctx.strokeStyle = WALL_LINE; ctx.lineWidth = 1.5; for (let m = 1; m < WORLD.h; m++) { ctx.beginPath(); ctx.moveTo(X(0), Y(m)); ctx.lineTo(X(WORLD.w), Y(m)); ctx.stroke(); }
+  if (theme.back) theme.back();
+  ctx.fillStyle = theme.text; ctx.font = `${Math.max(13, S * 0.17)}px ${FONT}`; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; for (let m = 1; m < WORLD.h; m++) ctx.fillText(m + ' m', X(ARENA.marks), Y(m) - 2);
   ctx.fillStyle = MASS;
   ctx.fillRect(0, Y(0), W, H); ctx.fillRect(0, 0, Math.max(0, X(0)), H); ctx.fillRect(X(WORLD.w), 0, W, H); if (Y(WORLD.h) > 0) ctx.fillRect(0, 0, W, Y(WORLD.h));
-  for (const s of SOLIDS) if (s.kind === 'cliff' || s.kind === 'stair' || s.kind === 'platform') ctx.fillRect(X(s.x0), Y(s.y1), (s.x1 - s.x0) * S + 1, (s.y1 - s.y0) * S + 2);
-  ctx.fillRect(X(0) - 2, Y(3.1), 4, 3.1 * S + 2);
-  // walkable tops read lighter
-  ctx.fillStyle = MASS_HI; const t = Math.max(3, S * 0.05);
-  ctx.fillRect(X(2.6), Y(0), (STAIR_X - 2.6) * S, t); ctx.fillRect(X(0), Y(3.1), 2.6 * S, t); ctx.fillRect(X(4.4), Y(2.42), 3.2 * S, t);
-  for (const s of SOLIDS) if (s.kind === 'stair') ctx.fillRect(X(s.x0), Y(s.y1), (s.x0 + STEP_RUN > STAIR_X + STEPS * STEP_RUN - 0.01 ? WORLD.w - s.x0 : STEP_RUN) * S + 1, t);
+  for (const s of ARENA.solids) { ctx.fillRect(X(s.x0), Y(s.y1), (s.x1 - s.x0) * S + 1, (s.y1 - s.y0) * S + (s.kind === 'platform' ? 0 : 3)); if (s.x0 <= 0) ctx.fillRect(X(0) - 2, Y(s.y1), 4, (s.y1 - s.y0) * S + (s.y0 ? 0 : 2)); }
+  ctx.fillStyle = MASS_HI; const t = Math.max(3, S * 0.05); for (const o of tops) ctx.fillRect(X(o.x0), Y(o.y), (o.x1 - o.x0) * S + 1, t);
   // hazard tape marks every edge he can grab
   for (const L of LEDGES) {
     const len = 0.55, h = 0.075, x0 = L.out > 0 ? L.x - len : L.x;
@@ -57,6 +77,15 @@ function drawRoom() {
     ctx.restore();
   }
 }
+function drawRopes() {
+  ctx.lineCap = ctx.lineJoin = 'round'; for (const r of sim.ropes) {
+    const line = () => { ctx.beginPath(); ctx.moveTo(X(r.pts[0].x), Y(r.pts[0].y)); for (let i = 1; i < r.pts.length - 1; i++) { const p = r.pts[i], q = r.pts[i + 1]; ctx.quadraticCurveTo(X(p.x), Y(p.y), X((p.x + q.x) / 2), Y((p.y + q.y) / 2)); } ctx.lineTo(X(r.b.x), Y(r.b.y)); ctx.stroke(); };
+    ctx.strokeStyle = INK; ctx.lineWidth = Math.max(5, S * 0.066); line(); ctx.strokeStyle = r === menuRope || ropeDrag && ropeDrag.r === r ? '#ffd98a' : '#d9b27a'; ctx.lineWidth = Math.max(2.6, S * 0.038); line(); ctx.strokeStyle = '#a87c43'; ctx.lineWidth = Math.max(1, S * 0.012); ctx.setLineDash([S * 0.05, S * 0.06]); line(); ctx.setLineDash([]);
+    for (const e of [r.a, r.b]) knot(e.x, e.y);
+  }
+  if (laying) { const p = laying, q = ptr.active ? ptr : p; ctx.strokeStyle = HOT; ctx.lineWidth = Math.max(2.5, S * 0.035); ctx.setLineDash([S * 0.1, S * 0.08]); ctx.beginPath(); ctx.moveTo(X(p.x), Y(p.y)); ctx.lineTo(X(q.x), Y(q.y)); ctx.stroke(); ctx.setLineDash([]); knot(p.x, p.y); if (ptr.active) knot(q.x, q.y); }
+}
+function knot(x, y) { ctx.fillStyle = TAPE; ctx.strokeStyle = INK; ctx.lineWidth = Math.max(1.6, S * 0.024); ctx.beginPath(); ctx.arc(X(x), Y(y), Math.max(5, S * 0.07), 0, TAU); ctx.fill(); ctx.stroke(); ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(X(x), Y(y), Math.max(1.5, S * 0.02), 0, TAU); ctx.fill(); }
 const isLadder = b => b.getUserData().ladder, isBalloon = b => b.getUserData().balloon;
 const drawProps = () => { for (const b of sim.props) if (isLadder(b)) drawLadder(b); for (const b of sim.props) if (!b.getUserData().food && !sim.men.some(m => m.B.carry === b) && !isLadder(b) && !isBalloon(b)) b.getUserData().tramp ? drawTramp(b) : drawProp(b); };
 const HUES = [HOT, '#3f8fc0', TAPE];
@@ -284,6 +313,7 @@ function icon(name, r, ink) {
   if (name === 'ball') { ctx.fillStyle = PAPER; ctx.arc(0, 0, r * 0.8, 0, TAU); ctx.fill(); ctx.fillStyle = HOT; for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r * 0.8, i * TAU / 3, i * TAU / 3 + TAU / 6); ctx.fill(); } ctx.beginPath(); ctx.arc(0, 0, r * 0.8, 0, TAU); ctx.stroke(); }
   else if (name === 'crate') { ctx.fillStyle = CRATE; ctx.rect(-r * 0.75, -r * 0.75, r * 1.5, r * 1.5); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-r * 0.45, r * 0.45); ctx.lineTo(r * 0.45, -r * 0.45); ctx.stroke(); }
   else if (name === 'balloon') { ctx.fillStyle = '#3f8fc0'; ctx.ellipse(0, -r * 0.25, r * 0.6, r * 0.72, 0, 0, TAU); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, r * 0.48); ctx.quadraticCurveTo(r * 0.3, r * 0.8, 0, r * 1.05); ctx.stroke(); }
+  else if (name === 'rope') { ctx.strokeStyle = '#a87c43'; ctx.lineWidth = r * 0.22; ctx.moveTo(-r * 0.85, -r * 0.5); ctx.quadraticCurveTo(0, r * 1.1, r * 0.85, -r * 0.5); ctx.stroke(); ctx.fillStyle = TAPE; ctx.strokeStyle = ink; ctx.lineWidth = r * 0.13; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * r * 0.85, -r * 0.5, r * 0.24, 0, TAU); ctx.fill(); ctx.stroke(); } }
   else if (name === 'ladder') { for (const s of [-0.45, 0.45]) { ctx.moveTo(s * r, -r); ctx.lineTo(s * r, r); } for (const y of [-0.6, 0, 0.6]) { ctx.moveTo(-0.45 * r, y * r); ctx.lineTo(0.45 * r, y * r); } ctx.stroke(); }
   else if (name === 'tramp') { ctx.moveTo(-r, 0); ctx.quadraticCurveTo(0, r * 0.6, r, 0); ctx.moveTo(-r * 0.8, 0); ctx.lineTo(-r * 0.8, r * 0.8); ctx.moveTo(r * 0.8, 0); ctx.lineTo(r * 0.8, r * 0.8); ctx.moveTo(0, -r * 0.1); ctx.lineTo(0, -r); ctx.moveTo(-r * 0.3, -r * 0.65); ctx.lineTo(0, -r); ctx.lineTo(r * 0.3, -r * 0.65); ctx.stroke(); }
   else if (name === 'friend') { ctx.fillStyle = HOT; ctx.moveTo(0, r * 0.85); ctx.bezierCurveTo(-r * 1.7, -r * 0.2, -r * 0.8, -r * 1.3, 0, -r * 0.4); ctx.bezierCurveTo(r * 0.8, -r * 1.3, r * 1.7, -r * 0.2, 0, r * 0.85); ctx.fill(); ctx.stroke(); }
@@ -427,6 +457,9 @@ function movePtr(e) {
 }
 canvas.addEventListener('pointerdown', e => {
   if (grabId !== null || e.button > 0 || (e.ctrlKey && e.pointerType === 'mouse')) return; wake(); movePtr(e); ptr.vx = ptr.vy = 0;
+  if (laying) { e.preventDefault(); finishRope(ptr.x, ptr.y); return; }
+  const rp = sim.ropeAt(ptr.x, ptr.y, e.pointerType === 'mouse' ? 0.15 : 0.3); if (rp && (rp.end && !sim.men.some(m => hyp(m.headPos().x - ptr.x, m.headPos().y - ptr.y) < 0.35) || !sim.pickAt(ptr.x, ptr.y, 0.12))) {
+    ropeDrag = rp.end ? { r: rp.r, end: rp.end } : { r: rp.r, pluck: true }; grabId = e.pointerId; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} canvas.className = 'holding'; clearTimeout(holdTimer); if (e.pointerType !== 'mouse') { const at = { x: e.clientX, y: e.clientY }; holdTimer = setTimeout(() => { if (ropeDrag && hyp(raw.cx - at.x, raw.cy - at.y) < 10) { const r = ropeDrag.r; ropeDrag = null; grabId = null; canvas.className = ''; openRope(r, at.x, at.y); } }, 520); } e.preventDefault(); return; }
   if (sim.grabAt(ptr.x, ptr.y, e.pointerType === 'mouse' ? 0.2 : 0.38)) { tap = { t: performance.now(), x: e.clientX, y: e.clientY, b: sim.grab.body };
     clearTimeout(holdTimer); if (e.pointerType !== 'mouse' && !sim.grab.part) holdTimer = setTimeout(() => { if (grabId !== e.pointerId || !tap || hyp(raw.cx - tap.x, raw.cy - tap.y) > 9) return; const b = tap.b; tap = null; grabId = null; sim.release(); canvas.className = ''; openMenu(b, raw.cx, raw.cy); }, 520); grabId = e.pointerId; try { canvas.setPointerCapture(e.pointerId); } catch (_) {} canvas.className = 'holding'; if (sim.grab.part && !everGrabbed) { everGrabbed = true; document.getElementById('hint').classList.add('gone'); } }
   else if (e.pointerType !== 'mouse') { clearTimeout(holdTimer); const at = { x: e.clientX, y: e.clientY }; spaceHold = at; holdTimer = setTimeout(() => { if (spaceHold === at) { spaceHold = null; openAdd(at.x, at.y); } }, 480); }      // press and hold on nothing: add something
@@ -436,18 +469,26 @@ let spaceHold = null;
 canvas.addEventListener('pointermove', e => {
   if (spaceHold && hyp(e.clientX - spaceHold.x, e.clientY - spaceHold.y) > 10) spaceHold = null;
   if (grabId !== null && e.pointerId !== grabId) return; movePtr(e);
-  if (grabId === null) canvas.className = e.pointerType === 'mouse' && sim.pickAt(ptr.x, ptr.y, 0.2) ? 'can-grab' : '';
+  if (grabId === null && !laying) canvas.className = e.pointerType === 'mouse' && (sim.pickAt(ptr.x, ptr.y, 0.2) || sim.ropeAt(ptr.x, ptr.y, 0.15)) ? 'can-grab' : '';
 });
-let tap = null;
+let tap = null, ropeDrag = null, laying = null, menuRope = null;
+/* a rope goes between two points: the first is where you asked for it, the second is the next click */
+function layRope(x, y) { laying = { x: clamp(x, 0.05, WORLD.w - 0.05), y: clamp(y, 0.15, WORLD.h - 0.05) }; canvas.className = 'laying'; $('tip').hidden = false; }
+function stopLaying() { laying = null; canvas.className = ''; $('tip').hidden = true; }
+/* tie it to something solid if there's an edge or a wall close by */
+function snap(x, y) { const spots = [...LEDGES.map(L => ({ x: L.x, y: L.y })), { x: 0.02, y }, { x: WORLD.w - 0.02, y }, { x, y: WORLD.h - 0.02 }], s = spots.filter(s => hyp(s.x - x, s.y - y) < 0.3).sort((a, b) => hyp(a.x - x, a.y - y) - hyp(b.x - x, b.y - y))[0]; return s || { x, y }; }
+function finishRope(x, y) { const a = snap(laying.x, laying.y), b = snap(clamp(x, 0.05, WORLD.w - 0.05), clamp(y, 0.15, WORLD.h - 0.05)); if (hyp(a.x - b.x, a.y - b.y) < 0.8) return; stopLaying(); sim.addRope(a.x, a.y, b.x, b.y, 1.05); puff(a.x, a.y, 5, 0.8); puff(b.x, b.y, 5, 0.8); thud(5, true); }
+function dragRope() { const d = ropeDrag; if (!d || !sim.ropes.includes(d.r)) { ropeDrag = null; return; } if (d.end) sim.moveRopeEnd(d.r, d.end, ptr.x, ptr.y); else { const n = d.r.pts, k = n.reduce((b, p, i) => i && i < n.length - 1 && hyp(p.x - ptr.x, p.y - ptr.y) < hyp(n[b].x - ptr.x, n[b].y - ptr.y) ? i : b, 1), q = n[k], m = hyp(ptr.x - q.x, ptr.y - q.y); if (m < 0.8) { q.x = lerp(q.x, ptr.x, 0.5); q.y = lerp(q.y, ptr.y, 0.5); } } }
+function openRope(r, cx, cy) { menuFor = null; menuAt = null; fillMenu('Rope', [['tight', 'Tighter'], ['loose', 'Looser'], ['remove', 'Remove']]); menuRope = r; placeMenu(cx, cy); }
 function drop(e) {
-  spaceHold = null; clearTimeout(holdTimer); if (e.pointerId !== grabId) return; grabId = null; const popIt = tap && isBalloon(tap.b) && e.type === 'pointerup' && performance.now() - tap.t < 230 && hyp(e.clientX - tap.x, e.clientY - tap.y) < 7; sim.release(); if (popIt) sim.pop(tap.b); tap = null; canvas.className = ''; if (e.pointerType !== 'mouse') ptr.active = false; }
+  spaceHold = null; clearTimeout(holdTimer); if (ropeDrag) { const d = ropeDrag; ropeDrag = null; if (e.pointerId === grabId) grabId = null; canvas.className = ''; if (d.end && sim.ropes.includes(d.r)) { const s = snap(d.r[d.end].x, d.r[d.end].y); sim.moveRopeEnd(d.r, d.end, s.x, s.y); } if (e.pointerType !== 'mouse') ptr.active = false; return; } if (e.pointerId !== grabId) return; grabId = null; const popIt = tap && isBalloon(tap.b) && e.type === 'pointerup' && performance.now() - tap.t < 230 && hyp(e.clientX - tap.x, e.clientY - tap.y) < 7; sim.release(); if (popIt) sim.pop(tap.b); tap = null; canvas.className = ''; if (e.pointerType !== 'mouse') ptr.active = false; }
 canvas.addEventListener('pointerup', drop); canvas.addEventListener('pointercancel', drop);
 canvas.addEventListener('pointerleave', () => { if (grabId === null) ptr.active = false; });
 
 /* ---------- right-click (or press and hold) a prop: duplicate it, remove it ---------- */
 const menu = document.getElementById('menu'); let menuFor = null, menuAt = null, holdTimer = 0;
 function propAt(x, y, slack) { const h = sim.pickAt(x, y, slack, true); return h ? h.body : null; }
-const ADD = [['ball', 'Ball', 'B'], ['crate', 'Crate', 'C'], ['balloon', 'Balloon', 'O'], ['ladder', 'Ladder', 'L'], ['tramp', 'Trampoline', 'T'], ['food', 'Food', 'E']];
+const ADD = [['ball', 'Ball', 'B'], ['crate', 'Crate', 'C'], ['balloon', 'Balloon', 'O'], ['ladder', 'Ladder', 'L'], ['tramp', 'Trampoline', 'T'], ['rope', 'Rope', 'X'], ['food', 'Food', 'E']];
 function fillMenu(title, items) {
   document.getElementById('menu-name').textContent = title; const list = document.getElementById('menu-list'); list.textContent = '';
   for (const [id, label, key] of items) { const b = document.createElement('button'); b.type = 'button'; b.setAttribute('role', 'menuitem'); b.dataset.do = id; if (key) { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 52; c.setAttribute('aria-hidden', 'true'); const was = ctx; g.translate(26, 26); ctx = g; icon(id, 17, INK); ctx = was; b.append(c); } const s = document.createElement('span'); s.textContent = label; b.append(s); if (key) { const k = document.createElement('kbd'); k.textContent = key; b.append(k); } list.append(b); }
@@ -456,20 +497,28 @@ function placeMenu(cx, cy) { menu.hidden = false; const w = menu.offsetWidth, h 
 /* on a prop: copy it or take it away. Anywhere else: add something there */
 function openMenu(b, cx, cy) { menuFor = b; menuAt = null; fillMenu(sim.nameOf(b), [['copy', 'Duplicate'], ['remove', 'Remove']]); placeMenu(cx, cy); }
 function openAdd(cx, cy) { menuFor = null; menuAt = toWorld({ clientX: cx, clientY: cy }); fillMenu('Add here', ADD); placeMenu(cx, cy); document.getElementById('hint').classList.add('added'); }
-function closeMenu() { if (menu.hidden) return; menu.hidden = true; menuFor = menuAt = null; }
-canvas.addEventListener('contextmenu', e => { e.preventDefault(); if (e.pointerType === 'touch') return; const p = toWorld(e), b = propAt(p.x, p.y, 0.2); closeMenu(); if (b) openMenu(b, e.clientX, e.clientY); else openAdd(e.clientX, e.clientY); });
+function closeMenu() { if (menu.hidden) return; menu.hidden = true; menuFor = menuAt = menuRope = null; picking = false; $('arena').setAttribute('aria-expanded', false); }
+canvas.addEventListener('contextmenu', e => { e.preventDefault(); if (e.pointerType === 'touch') return; if (laying) { stopLaying(); return; } const p = toWorld(e), b = propAt(p.x, p.y, 0.2), r = !b && sim.ropeAt(p.x, p.y, 0.18); closeMenu(); if (b) openMenu(b, e.clientX, e.clientY); else if (r) openRope(r.r, e.clientX, e.clientY); else openAdd(e.clientX, e.clientY); });
 menu.addEventListener('contextmenu', e => e.preventDefault());
-menu.addEventListener('click', e => { const a = e.target.closest('button'); if (!a) return; wake(); const b = menuFor, at = menuAt; closeMenu(); if (b) { if (a.dataset.do === 'copy') sim.duplicate(b); else sim.remove(b); } else if (at) spawn(a.dataset.do, at.x, at.y); });
+menu.addEventListener('click', e => { const a = e.target.closest('button'); if (!a) return; wake(); const b = menuFor, at = menuAt, r = menuRope, pickedArena = picking; closeMenu(); if (pickedArena) { goArena(a.dataset.do); return; } if (r) { if (a.dataset.do === 'remove') sim.removeRope(r); else sim.tuneRope(r, a.dataset.do === 'tight' ? -0.07 : 0.12); return; } if (b) { if (a.dataset.do === 'copy') sim.duplicate(b); else sim.remove(b); } else if (at) a.dataset.do === 'rope' ? layRope(at.x, at.y) : spawn(a.dataset.do, at.x, at.y); });
+/* ---------- choosing an arena ---------- */
+let picking = false;
+function openArenas() {
+  closeMenu(); const at = $('arena').getBoundingClientRect(); fillMenu('Arena', Object.keys(ARENAS).map(id => [id, ARENAS[id].name])); picking = true; $('arena').setAttribute('aria-expanded', true);
+  for (const b of menu.querySelectorAll('button')) { const A = ARENAS[b.dataset.do], T = THEMES[b.dataset.do], c = document.createElement('canvas'), g = c.getContext('2d'), k = 96 / WORLD.w; c.width = 96; c.height = Math.round(WORLD.h * k) + 4; c.className = 'thumb'; g.fillStyle = T.wall; g.fillRect(0, 0, 96, c.height); g.fillStyle = T.mass; g.fillRect(0, c.height - 4, 96, 4); for (const s of A.solids) g.fillRect(s.x0 * k, c.height - 4 - s.y1 * k, (s.x1 - s.x0) * k + 0.6, (s.y1 - s.y0) * k + 0.6); g.strokeStyle = '#a87c43'; g.lineWidth = 1.6; for (const p of A.props) if (p[0] === 'rope') { g.beginPath(); g.moveTo(p[1] * k, c.height - 4 - p[2] * k); g.lineTo(p[3] * k, c.height - 4 - p[4] * k); g.stroke(); } b.prepend(c); if (b.dataset.do === ARENA.id) b.setAttribute('aria-current', 'true'); }
+  placeMenu(at.left - 6, at.bottom);
+}
+function goArena(id) { if (laying) stopLaying(); sim.setArena(id); dress(); bits.length = 0; shown.clear(); camera(true); try { localStorage.setItem('ragdoll-arena', id); } catch (e) {} }
 /* put one at this spot, or as near as there's room */
 function spawn(kind, x, y) {
   const w = { ball: 0.25, crate: 0.36, balloon: 0.24, ladder: 0.25, tramp: 0.8, food: 0.16 }[kind], h = { ladder: 1.7, tramp: 0.25 }[kind] || w; x = clamp(x, w + 0.02, WORLD.w - w - 0.02); y = clamp(y, h + 0.01, WORLD.h - h - 0.05);
   for (let n = 0; n < 4; n++) for (const s of SOLIDS) if (x + w > s.x0 && x - w < s.x1 && y + h > s.y0 && y - h < s.y1) y = s.y1 - y < y - s.y0 + 0.4 || s.kind !== 'platform' ? s.y1 + h + 0.01 : s.y0 - h - 0.01;
   let b; if (kind === 'ball') b = sim.addBall(x, y); else if (kind === 'crate') { b = sim.addCrate(x, y); b.setAngle(0); } else if (kind === 'balloon') b = sim.addBalloon(x, y); else if (kind === 'food') b = sim.addFood(x, y); else if (kind === 'tramp') b = sim.addTrampoline(x, y);
-  else { const L = sim.LEDGES.filter(L => !sim.props.some(b => b.getUserData().hook === L) && Math.abs(L.x - x) < 1.3).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]; b = L ? sim.addLadder(L.x + L.out * 0.3, Math.max(1.7, L.y - 0.6), 0.05) : sim.addLadder(x, y); }      // near a ledge, it goes on the ledge
+  else { const L = sim.LEDGES.filter(L => L.ladder && !sim.props.some(b => b.getUserData().hook === L) && Math.abs(L.x - x) < 1.3).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0]; b = L ? sim.addLadder(L.x + L.out * 0.3, Math.max(1.7, L.y - 0.6), 0.05) : sim.addLadder(x, y); }      // near a ledge, it goes on the ledge
   puff(x, y, 7, 1); if (['balloon', 'ladder', 'tramp'].includes(kind)) sim.showHim(b); return b;
 }
 menu.addEventListener('keydown', e => { const list = [...menu.querySelectorAll('button')], i = list.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); list[(i + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus(); } });
-addEventListener('keydown', e => { if (e.key === 'Escape') closeMenu(); });
+addEventListener('keydown', e => { if (e.key === 'Escape') { closeMenu(); if (laying) stopLaying(); } });
 addEventListener('pointerdown', e => { if (!menu.contains(e.target)) closeMenu(); }, true);
 addEventListener('resize', closeMenu); addEventListener('blur', closeMenu);
 
@@ -477,20 +526,22 @@ let slow = false;
 const $ = id => document.getElementById(id);
 const dropX = () => { const p = main().pos(main().pelvis); return clamp(p.x + pick([-1, 1]) * rand(0.9, 1.8), 0.6, WORLD.w - 0.6); };
 const actions = {
+  arena: () => { picking ? closeMenu() : openArenas(); },
+  rope: () => { const p = main().pos(main().pelvis); layRope(ptr.active ? ptr.x : p.x, ptr.active ? ptr.y : p.y + 2); },
   food: () => { const p = main().pos(main().pelvis); sim.addFood(clamp(p.x + pick([-1, 1]) * rand(1, 2.2), 0.6, WORLD.w - 0.6), Math.min(p.y + 2.2, WORLD.h - 0.5)); },
   ball: () => { const x = dropX(), b = sim.addBall(x, WORLD.h - 0.5), p = main().pos(main().pelvis); b.setLinearVelocity(new planck.Vec2((p.x - x) * 1.2, -1)); },
   fight: () => { if (sim.men.length > 1) sim.askToFight(); },
   play: () => {                                    // go and play; if no ball is in reach, toss him one
-    if (sim.askToPlay()) return; const p = main().pos(main().pelvis), [lo, hi] = p.x < 2.6 && p.y > 3 ? [0, 2.6] : p.x > 4.4 && p.x < 7.6 && p.y > 2.5 ? [4.4, 7.6] : p.x > 10.9 ? [11, WORLD.w] : [2.6, STAIR_X - 0.1];
+    if (sim.askToPlay()) return; const p = main().pos(main().pelvis), g0 = sim.groundAt(p.x, p.y, 4), span = d => { let x = p.x; while (x > 0.3 && x < WORLD.w - 0.3) { const g = sim.groundAt(x + d * 0.1, p.y, 4); if (!g || !g0 || Math.abs(g.y - g0.y) > 0.1) break; x += d * 0.1; } return x; }, lo = span(-1), hi = span(1);
     const side = p.x - lo > hi - p.x ? -1 : 1, x = clamp(p.x + side * 1.1, lo + 0.35, hi - 0.35), y = Math.max(0.4, p.y + 0.6); sim.addBall(x, y); puff(x, y, 8, 1);
   },
   crate: () => sim.addCrate(dropX(), WORLD.h - 0.6),
   balloon: () => { const p = main().pos(main().pelvis), x = clamp(p.x + pick([-1, 1]) * rand(0.7, 1.4), 0.5, WORLD.w - 0.5), b = sim.addBalloon(x, p.y + 1.3); puff(x, p.y + 1.3, 6, 1); sim.showHim(b); },
   ladder: () => {                                  // drops in over the nearest ledge that hasn't got one
-    const p = main().pos(main().pelvis), L = sim.LEDGES.filter(L => !sim.props.some(b => b.getUserData().hook === L)).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
-    sim.showHim(L ? sim.addLadder(L.x + L.out * 0.3, 2.6, 0.05) : sim.addLadder(clamp(p.x + 1.2, 3.2, 8), 2.2, 1.2));
+    const p = main().pos(main().pelvis), L = sim.LEDGES.filter(L => L.ladder && !sim.props.some(b => b.getUserData().hook === L)).sort((a, b) => Math.abs(a.x - p.x) - Math.abs(b.x - p.x))[0];
+    if (L) spawn('ladder', L.x + L.out * 0.3, 2); else spawn('ladder', clamp(p.x + 1.2, 0.6, WORLD.w - 0.6), p.y + 1.4);
   },
-  tramp: () => { const p = main().pos(main().pelvis), spots = p.y > 3.2 && p.x < 2.6 ? [1.2, 12.35, 6] : p.y > 2.9 && p.x < 7.7 ? [6, 12.35, 1.2] : [12.35, 6, 1.2], x = spots.find(x => !sim.props.some(b => b.getUserData().tramp && Math.abs(b.getPosition().x - x) < 1.6)) || 3.5; sim.showHim(sim.addTrampoline(x, WORLD.h - 1.2)); },
+  tramp: () => { const p = main().pos(main().pelvis), taken = x => sim.props.some(b => b.getUserData().tramp && Math.abs(b.getPosition().x - x) < 1.6), roomy = x => { const g = sim.groundAt(x, WORLD.h - 0.3, 8), ok = g && [-0.75, 0.75].every(d => { const h = sim.groundAt(x + d, WORLD.h - 0.3, 8); return h && Math.abs(h.y - g.y) < 0.05; }); return ok && WORLD.h - g.y > 3.4 ? g.y : null; }; let best = null; for (let x = 0.9; x < WORLD.w - 0.9; x += 0.3) { const y = roomy(x); if (y === null || taken(x)) continue; const d = Math.abs(x - p.x) + Math.abs(y - (p.y - 0.85)) * 3 + (Math.abs(x - p.x) < 1.2 ? 2 : 0); if (!best || d < best.d) best = { d, x, y }; } const b = best ? spawn('tramp', best.x, best.y + 1.4) : spawn('tramp', p.x, p.y + 2); return b; },
   slow: () => { slow = !slow; $('slow').setAttribute('aria-pressed', slow); },
   sound: () => { soundOn = !soundOn; wake(); $('sound').setAttribute('aria-pressed', soundOn); try { localStorage.setItem('ragdoll-sound', soundOn ? 'on' : 'off'); } catch (e) {} },
   minds: () => toggleMinds(),
@@ -498,14 +549,13 @@ const actions = {
     if (sim.men.length > 1) sim.removeMan(sim.men.find(m => m.id === 1) || sim.men[1]); else { const p = main().pos(main().pelvis), x = clamp(p.x + (p.x > WORLD.w / 2 ? -1.2 : 1.2), 0.6, WORLD.w - 0.6), m = sim.addMan(6.7); m.place(x, p.y); puff(x, p.y + 0.6, 10, 1.4); }
     showBond();
   },
-  reset: () => { Object.assign(sim.bond, { v: 0.12, goal: 0.12, next: 40, hold: 0, from: undefined }); for (const b of sim.props) sim.world.destroyBody(b); sim.props.length = 0; startProps(); sim.reset(); for (const { B } of sim.men) { Object.assign(B, { throws: 0, fear: 0, anger: 0, say: null, hurt: 0, brawl: null, thought: null }); for (const n in B.needs) B.needs[n] = 0.3; for (const k in B.story) if (typeof B.story[k] === 'number') B.story[k] = 0; } },
+  reset: () => { Object.assign(sim.bond, { v: 0.12, goal: 0.12, next: 40, hold: 0, from: undefined }); for (const b of sim.props) sim.world.destroyBody(b); sim.props.length = 0; sim.setArena(ARENA.id); for (const { B } of sim.men) { Object.assign(B, { throws: 0, fear: 0, anger: 0, say: null, hurt: 0, brawl: null, thought: null }); for (const n in B.needs) B.needs[n] = 0.3; for (const k in B.story) if (typeof B.story[k] === 'number') B.story[k] = 0; } },
 };
 for (const k in actions) if ($(k) && k !== 'minds') $(k).addEventListener('click', e => { wake(); actions[k](); if (e.detail) e.currentTarget.blur(); });
 $('sound').setAttribute('aria-pressed', soundOn);
-const KEYS = { e: 'food', g: 'fight', n: 'minds', f: 'mate', p: 'play', b: 'ball', o: 'balloon', l: 'ladder', t: 'tramp', c: 'crate', s: 'slow', m: 'sound', r: 'reset' };
+const KEYS = { a: 'arena', x: 'rope', e: 'food', g: 'fight', n: 'minds', f: 'mate', p: 'play', b: 'ball', o: 'balloon', l: 'ladder', t: 'tramp', c: 'crate', s: 'slow', m: 'sound', r: 'reset' };
 addEventListener('keydown', e => { if (e.metaKey || e.ctrlKey || e.altKey || e.repeat || !menu.hidden) return; const a = KEYS[e.key.toLowerCase()]; if (a) { wake(); actions[a](); } });
-function startProps() { sim.addCrate(5.6, 0.345).setAngle(0); sim.addBall(3.4, 0.25); const l = sim.addLadder(7.9, 1.675); l.getUserData().hook = LEDGES[2]; l.setStatic(); sim.addTrampoline(12.35, 1.79); sim.addBalloon(3.9, 2.6); }
-startProps(); sim.addMan(6.6);
+sim.addMan(6.6); { let id = 'workshop'; try { id = localStorage.getItem('ragdoll-arena') || id; } catch (e) {} sim.setArena(ARENAS[id] ? id : 'workshop'); sim.events.length = 0; dress(); }
 
 /* ---------- how they're getting on ---------- */
 const chip = $('bond'), dial = $('bond-set'); let bondHeld = false; let bondText = ''; PEOPLE.forEach((p, i) => { $('tag' + i).textContent = p.tag; });
@@ -535,12 +585,13 @@ const DT = 1 / 240; let last = performance.now(), acc = 0, freeze = 0, slowFor =
 function draw(dt) {
   camera(); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (shake > 0 && !calmMotion) ctx.translate(rand(-1, 1) * shake * S * 0.06, rand(-1, 1) * shake * S * 0.06); shake = Math.max(0, shake - dt * 4);
-  drawRoom(); if (menuFor && !sim.props.includes(menuFor)) closeMenu(); drawProps(); if (menuFor) outline(menuFor); if (menuAt) { const r = S * 0.09; ctx.strokeStyle = HOT; ctx.lineWidth = Math.max(2, S * 0.03); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X(menuAt.x) - r, Y(menuAt.y)); ctx.lineTo(X(menuAt.x) + r, Y(menuAt.y)); ctx.moveTo(X(menuAt.x), Y(menuAt.y) - r); ctx.lineTo(X(menuAt.x), Y(menuAt.y) + r); ctx.stroke(); } drawBalloons(dt || 0.001); for (const b of sim.props) if (b.getUserData().food && !sim.men.some(m => m.B.meal && m.B.meal.b === b)) drawFood(b); for (const m of sim.men) { be(m); drawMan(); if (m.B.meal) { drawFood(m.B.meal.b); drawArm(0, me.look.ink); } }
+  drawRoom(); if (menuFor && !sim.props.includes(menuFor)) closeMenu(); drawRopes(); drawProps(); if (menuFor) outline(menuFor); if (menuAt) { const r = S * 0.09; ctx.strokeStyle = HOT; ctx.lineWidth = Math.max(2, S * 0.03); ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(X(menuAt.x) - r, Y(menuAt.y)); ctx.lineTo(X(menuAt.x) + r, Y(menuAt.y)); ctx.moveTo(X(menuAt.x), Y(menuAt.y) - r); ctx.lineTo(X(menuAt.x), Y(menuAt.y) + r); ctx.stroke(); } drawBalloons(dt || 0.001); for (const b of sim.props) if (b.getUserData().food && !sim.men.some(m => m.B.meal && m.B.meal.b === b)) drawFood(b); for (const m of sim.men) { be(m); drawMan(); if (m.B.meal) { drawFood(m.B.meal.b); drawArm(0, me.look.ink); } }
   const g = sim.grab;
   if (g) { const a = g.point(), d = hyp(a.x - ptr.x, a.y - ptr.y); if (d > 0.12) { ctx.strokeStyle = HOT; ctx.lineWidth = clamp(S * 0.05 / (0.5 + d), 1.5, 5); ctx.setLineDash([S * 0.08, S * 0.08]); ctx.beginPath(); ctx.moveTo(X(a.x), Y(a.y)); ctx.lineTo(X(ptr.x), Y(ptr.y)); ctx.stroke(); ctx.setLineDash([]); } }
   drawBits(dt); drawBars(); said.length = 0; for (const m of sim.men.slice().sort((a, b) => a.headPos().y - b.headPos().y)) { be(m); drawThought(); drawSpeech(); } drawBond(); drawMinds();
 }
 function advance(dt) {
+  if (ropeDrag) dragRope();
   if (raw.t && grabId !== null) { const p = toWorld({ clientX: raw.cx, clientY: raw.cy }); ptr.x = p.x; ptr.y = p.y; sim.moveGrab(p.x, p.y); }
   if (performance.now() - lastMove > 60) { ptr.vx *= 0.8; ptr.vy *= 0.8; }
   if (freeze > 0 && !calmMotion) { freeze -= dt; return; }

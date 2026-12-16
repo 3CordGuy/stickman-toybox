@@ -104,6 +104,9 @@ const LINES = {
   seeFood: ['Ooh, food!', 'Is that for me?', 'Snack!', 'I can smell that from here.', 'Food! Actual food!'], fightFood: ['Wait. Snack.', 'Ooh. Time out. Food.', 'I need that!', 'Dibs!'],
   wantFood: ['Gimme!', 'Ahhh!', 'Is it lunch?', 'Closer… closer…', 'I’ll be good!'], handFed: ['Nom!', 'Mmf!', 'More!', 'Mmm!'], gotFood: ['Come to me.', 'Mine.', 'Don’t mind if I do.', 'Finders, eaters.'],
   yum: ['Delicious.', 'Needed that.', 'I feel like a new stick!', 'That hit the spot.', 'Burp. Excuse me.', 'Good as new!'], missedFood: ['Hey! I saw that first!', 'I was going to eat that!', 'Aww.', 'You could’ve shared!'], shareFood: ['Here. Last bite’s yours.', 'Want some?', 'Halvesies?', 'You look hungry.'],
+  // --- rope
+  ropeWalk: ['Don’t look down.', 'Arms out. Breathe.', 'One foot in front of the other…'], ropeWobble: ['Whoa! WHOA!', 'Wobbling! Wobbling!', 'Steady… steady…'], ropeGrab: ['Got the rope!', 'Up we go.', 'Hand over hand…'], ropeSwing: ['Here goes!', 'Swing!'], ropeWhee: ['Wheee!', 'Woohoo!', 'Whoaaa!'], ropeFly: ['Letting go!', 'Catch meee!'], ropeDone: ['Made it!', 'Easy.', 'Phew. Solid ground.'], ropeDrop: ['Hup.', 'Down I go.', 'Good enough.'], ropeCaught: ['GOT IT!', 'Rope! ROPE!', 'Phew! Hello, rope!'],
+  lower: ['Down the careful way.', 'Fingers… hold…', 'Just lower myself…'], lowerGo: ['Hup!', 'And… drop.'],
   // --- each other
   high5: ['Up top!', 'High five!', 'Put it there!', 'Don’t leave me hanging!', S => `${S.mate}! Up top!`],
   nice5: ['Nailed it!', 'Crisp.', 'Ow. Worth it.', 'Teamwork!', 'We’re so good.', 'That echoed!'],

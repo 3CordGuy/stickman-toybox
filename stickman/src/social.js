@@ -66,7 +66,7 @@ function createSocial(a) {
   S.mate = NAMES[1 - man.id % 2]; B.grudge = 0;
   const free = m => m && !m.B.brawl && !(m.B.wantBall > sim.time) && m.B.st === 'stand' && m.B.rise >= 1 && !m.B.held && !m.B.carry && !m.B.cling && m.B.koT <= 0 && !(m.B.duck > 0) && m.B.stagger < 0.3 && LOOSE.has(m.B.act.name);
   const level = m => Math.abs(m.B.refY - B.refY) < 0.3 && zone(m.B.com.x, m.B.com.y) === zone(B.com.x, B.com.y);
-  const dxTo = m => m.B.com.x - B.com.x, flat = () => !(B.com.x > STAIR_X - 0.3 && B.com.x < STAIR_X + STEPS * STEP_RUN);
+  const dxTo = m => m.B.com.x - B.com.x, flat = () => !onStairs(B.com.x, 0.3);
   const together = (name, dur, o) => { setAct(name, dur, o); o.b.setAct(name, dur, o); };                            // both hold the same object
   const still = G => { const o = G.a === man ? G.b : G.a; return sim.men.includes(o) && o.B.st === 'stand' && o.B.act.name === B.act.name && o.B.act.G === G.G; };
   const faceMate = m => { const d = Math.sign(dxTo(m)); if (d && Math.abs(dxTo(m)) > 0.1 && d !== man.f) setFacing(d); B.look = { x: m.headPos().x, y: m.headPos().y }; };

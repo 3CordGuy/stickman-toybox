@@ -30,6 +30,10 @@ const WORTH = {
   // places
   ledge:    { pride: 0.65, fun: 0.2, effort: 0.6, risk: 0.45, icon: 'star' },
   lookout:  { rest: 0.6, fun: 0.25, risk: 0.5, icon: 'sleep' },
+  tightrope:{ pride: 0.8, fun: 0.5, risk: 0.65, effort: 0.2, icon: 'star' },
+  monkey:   { fun: 0.45, pride: 0.4, risk: 0.2, effort: 0.45, icon: 'star' },
+  shimmy:   { pride: 0.5, fun: 0.3, risk: 0.25, effort: 0.5, icon: 'star' },
+  swing:    { fun: 1, risk: 0.3, effort: 0.25, icon: 'star' },
   // what he can do anywhere
   floor:    { rest: 0.6, icon: 'sleep' },
   stretch:  { rest: 0.14, fun: 0.04 },
@@ -59,7 +63,7 @@ const DOING = {
 };
 
 function createWants(a) {
-  const { man, W, B, S, say, ego, like, setAct, face2, pos, rayHit, groundAt, sameLevel, goForBall, findBall, crates, crown, canMount, settled, perchFor, dropAhead, edgeUp, lowRoof, openLedges, stringEnd, ladderAt, grabbed, soft, boxedIn, escape, spring, startSit, dropBalloons, social, zone, CLIMB_UP } = a;
+  const { man, W, B, S, say, ego, like, setAct, face2, pos, rayHit, groundAt, sameLevel, goForBall, findBall, crates, crown, canMount, settled, perchFor, dropAhead, edgeUp, lowRoof, openLedges, stringEnd, ladderAt, grabbed, soft, boxedIn, escape, spring, startSit, dropBalloons, social, zone, roper } = a;
   Object.assign(WORTH, MOOD_FOR); const { sim, kind } = W, N = B.needs = {}, stale = B.stale = {};
   for (const n in NEEDS) N[n] = ego.start[n] === undefined ? 0.3 : ego.start[n];
   const rate = n => ego.needs[n] === undefined ? 1 : ego.needs[n];
@@ -69,11 +73,12 @@ function createWants(a) {
   /* ---------- living ---------- */
   let was = null;
   function live(dt) {
+    const z = zone(B.com.x, B.com.y); B.zoneFor = z === B.zoneNow ? (B.zoneFor || 0) + dt : 0; B.zoneNow = z;
     for (const n in NEEDS) feel(n, NEEDS[n].rise * dt);
     const doing = B.st === 'stand' && DOING[B.act.name === 'inspect' && B.act.confide ? 'confide' : B.act.name]; if (doing) for (const n in doing) feel(n, doing[n] * dt);
     if (B.st === 'stand' && Math.abs(B.walkV) > 0.1) feel('rest', Math.abs(B.walkV) * 0.006 * dt);
     if (B.st === 'sit') { feel('rest', (B.sitting.nap ? -0.085 : -0.05) * dt); feel('calm', -0.02 * dt); const m = social.mate(); if (m && m.B.st === 'sit' && Math.abs(m.B.com.x - B.com.x) < 1.4) feel('company', -0.05 * dt); }
-    if (B.st === 'hang') feel('rest', 0.02 * dt); if (B.bal.length) { feel('fun', -0.02 * dt); feel('calm', -0.01 * dt); }
+    if (B.st === 'hang' || B.st === 'rope') feel('rest', 0.012 * dt); if (B.st === 'rope') feel('fun', -0.03 * dt); if (B.bal.length) { feel('fun', -0.02 * dt); feel('calm', -0.01 * dt); }
     if (B.fear > 0.35 && !ego.thrill) feel('calm', B.fear * 0.05 * dt);
     // the things that just happen to him
     const now = { kicks: S.kicks, tosses: S.tosses, catches: S.catches, climbs: S.climbs, vaults: S.vaults, falls: S.falls, throws: S.throws, bonks: S.bonks, hops: B.tr ? B.tr.n : 0, stunt: B.stunt };
@@ -94,9 +99,9 @@ function createWants(a) {
   const onMyFloor = c => { const q = c.getPosition(); return sameLevel(q.x, q.y) && Math.abs(q.y - c.getUserData().s / 2 - B.refY) < 0.1 && near(c, 6) && settled(c) && !grabbed(c) && !soft.some(o => o.b === c); };
   const VERBS = {
     ball: b => free() && b === findBall() ? () => goForBall(b) : null,
-    hold: b => { const q = b.getPosition(), e = stringEnd(b); return !sim.men.some(m => m.B.bal.includes(b)) && !grabbed(b) && near(b, 6) && B.bal.length < 3 && e.y - B.refY < 2.3 && e.y - B.refY > 0.6 && sameLevel(q.x, B.refY + 1) && (q.x < STAIR_X - 0.2 || q.x > STAIR_X + STEPS * STEP_RUN) ? () => setAct('toBalloon', 9, { b }) : null; },
-    rungs: b => { const L = b.getUserData().hook, p = P(); if (!L || !free()) return null; const up = zone(p.x, p.y) === 'floor' && B.refY < 0.3, top = zone(L.x - L.out * 0.2, L.y + 0.8) === zone(p.x, p.y); return up || top ? () => setAct('toLadder', 10, { b, up }) : null; },
-    haul: b => { const q = b.getPosition(), p = P(), v = b.getLinearVelocity(); return !b.getUserData().hook && free() && !grabbed(b) && zone(p.x, p.y) === 'floor' && q.x > 2.7 && q.x < STAIR_X && q.y < 1.9 && openLedges().length && hyp(v.x, v.y) < 0.3 ? () => setAct('haul', 14, { b, ph: 'go' }) : null; },
+    hold: b => { const q = b.getPosition(), e = stringEnd(b); return !sim.men.some(m => m.B.bal.includes(b)) && !grabbed(b) && near(b, 6) && B.bal.length < 3 && e.y - B.refY < 2.3 && e.y - B.refY > 0.6 && sameLevel(q.x, B.refY + 1) && !onStairs(q.x, 0.2) ? () => setAct('toBalloon', 9, { b }) : null; },
+    rungs: b => { const L = b.getUserData().hook, p = P(); if (!L || !free()) return null; const up = zone(p.x, p.y) === L.base && B.refY < L.baseY + 0.3, top = L.zone === zone(p.x, p.y); return up || top ? () => setAct('toLadder', 10, { b, up }) : null; },
+    haul: b => { const q = b.getPosition(), p = P(), v = b.getLinearVelocity(); return !b.getUserData().hook && free() && !grabbed(b) && zone(p.x, p.y) === 'floor' && q.x > ARENA.open[0] && q.x < ARENA.open[1] && q.y < 1.9 && openLedges().length && hyp(v.x, v.y) < 0.3 ? () => setAct('haul', 14, { b, ph: 'go' }) : null; },
     bounce: b => { const q = b.getPosition(); return free() && !(B.bored > sim.time) && !grabbed(b) && Math.abs(wrap(b.getAngle())) < 0.2 && !lowRoof(b) && sameLevel(q.x, q.y + 0.4) && near(b, 8) ? () => setAct('toTramp', 12, { b }) : null; },
     step: c => { const p = P(), L = free() && zone(p.x, p.y) === 'floor' && B.refY < 0.3 && !grabbed(c) && perchFor(c); return L && L.y - B.refY > 2.75 ? () => setAct('toCrate', 10, { b: c, L }) : null; },
     top: c => { const q = c.getPosition(), side = Math.sign(q.x - P().x) || 1; return free() && near(c, 5) && crown(c) === c && sameLevel(q.x, q.y) && groundAt(q.x - side * (c.getUserData().s / 2 + 0.3), B.refY + 0.4, 0.8) && canMount(c, side) ? () => setAct('toTop', 9, { b: c, side }) : null; },
@@ -108,9 +113,9 @@ function createWants(a) {
       const taken = d => sim.men.some(m => m !== man && m.B.sitting && m.B.sitting.c === c && m.B.sitting.d === d), ok = d => !taken(d) && !!groundAt(q.x + d * (h + 0.4), B.refY + 0.4, 0.6) && !rayHit(q.x + d * (h + 0.04), B.refY + 0.3, q.x + d * (h + 0.75), B.refY + 0.3);
       const mine = Math.sign(P().x - q.x) || 1, d = [mine, -mine].find(ok); return d ? () => setAct('toSeat', 10, { b: c, seat: { c, d, kind: 'crate' } }) : null;
     },
-    ledge: L => L.y - B.refY > 1.7 && L.y - B.refY < 2.75 && Math.abs(L.x - P().x) < 6 && free() && zone(P().x, P().y) !== 'cliff' ? () => setAct('toLedge', 9, { x: L.x + L.out * 0.27, v: 1.15, L }) : null,
+    ledge: L => L.y - B.refY > 1.7 && L.y - B.refY < 2.75 && Math.abs(L.x - P().x) < 6 && free() && L.base === zone(P().x, P().y) ? () => setAct('toLedge', 9, { x: L.x + L.out * 0.27, v: 1.15, L }) : null,
     lookout: L => Math.abs(B.refY - L.y) < 0.1 && zone(L.x - L.out * 0.2, L.y + 0.8) === zone(P().x, P().y) && !ladderAt(L) && free() && !sim.men.some(m => m !== man && m.B.sitting && m.B.sitting.L === L) ? () => setAct('toSeat', 10, { seat: { L, d: L.out, kind: 'edge' } }) : null,
-    down: L => { if (!free() || B.refY < 2 || ladderAt(L) || zone(L.x - L.out * 0.2, L.y + 0.8) !== zone(P().x, P().y)) return null; const o = dropAhead(L.out, L.x - L.out * 0.28); return o && o.crate ? () => setAct('toDrop', 9, { b: o.crate, L }) : null; },
+    down: L => { if (!free() || ladderAt(L) || L.zone !== zone(P().x, P().y)) return null; const o = B.refY >= 2 && dropAhead(L.out, L.x - L.out * 0.28); if (o && o.crate) return () => setAct('toDrop', 9, { b: o.crate, L }); return L.y - L.baseY < 3.4 && (B.zoneFor || 0) > 25 ? () => (L.y - L.baseY <= ego.drop ? setAct('walk', 8, { x: L.x + L.out * 0.8, v: 1, out: true }) : setAct('lower', 9, { L })) : null; },      // been up here long enough: he'll risk the drop
     up: L => { const d = -L.out, E = free() && edgeUp(d); return E === L ? () => setAct('walk', 4, { x: L.x + d * 0.6, v: 1 }) : null; },
   };
   WORTH.down = WORTH.down || { fun: 0.3, pride: 0.2, risk: 0.15, icon: 'crate' }; WORTH.up = WORTH.up || { pride: 0.6, fun: 0.2, effort: 0.3, icon: 'star' };
@@ -139,6 +144,7 @@ function createWants(a) {
     const out = [], add = (verb, go, at, drive = 1, key = verb) => { if (go && WORTH[verb]) out.push({ verb, key, go, far: at === undefined ? 0 : Math.abs(at - P().x), drive }); };
     for (const b of sim.props) for (const v of b.getUserData().offers || []) if (VERBS[v]) add(v, VERBS[v](b), b.getPosition().x, 1);
     for (const L of LEDGES) for (const v of L.offers) if (VERBS[v]) add(v, VERBS[v](L), L.x, 1);
+    if (free()) for (const o of roper.options()) add(o.verb, o.go, o.x, 1);
     for (const v in SELF) add(v, SELF[v]());
     for (const [w, go, verb] of social.ideas()) add(verb, go, social.mate().B.com.x, w);
     return out;

@@ -1,0 +1,154 @@
+/* ======================================================================
+   ROPE, fixed at two points.
+   A rope has one length. With somebody on it, the place he's holding can be
+   anywhere that's within reach of both ends at once, so swinging, sagging and
+   the way it goes tight near the ends all come out of the physics.
+   ====================================================================== */
+const ROPE_N = 22;
+function createRopes(W) {
+  const { sim, V } = W; sim.ropes = [];
+  /* slack: 1 is bar-tight, 1.3 is a deep loop */
+  sim.addRope = (ax, ay, bx, by, slack = 1.05) => {
+    if (bx < ax) [ax, ay, bx, by] = [bx, by, ax, ay]; const r = { a: { x: ax, y: ay }, b: { x: bx, y: by }, slack, on: [] }; measure(r); r.pts = Array.from({ length: ROPE_N + 1 }, (_, i) => { const k = i / ROPE_N, y = lerp(ay, by, k) - 4 * k * (1 - k) * r.sag; return { x: lerp(ax, bx, k), y, px: lerp(ax, bx, k), py: y }; }); for (let i = 0; i < 60; i++) relax(r, 1 / 120); sim.ropes.push(r); while (sim.ropes.length > 8) sim.removeRope(sim.ropes[0]); return r;
+  };
+  function measure(r) { const d = Math.max(0.3, hyp(r.b.x - r.a.x, r.b.y - r.a.y)); r.span = d; r.len = d * r.slack + 0.04; r.sag = Math.sqrt(Math.max(0, (r.len / 2) ** 2 - (d / 2) ** 2)) * 0.85; }
+  sim.removeRope = r => { const i = sim.ropes.indexOf(r); if (i < 0) return; for (const m of sim.men) m.offRope(r); sim.ropes.splice(i, 1); const p = pointAt(r, r.len / 2); sim.events.push({ type: 'poof', x: p.x, y: p.y }); };
+  sim.tuneRope = (r, by) => { for (const m of sim.men) m.offRope(r); r.slack = clamp(r.slack + by, 1.005, 1.6); measure(r); };
+  sim.moveRopeEnd = (r, end, x, y) => { r[end].x = clamp(x, 0.02, WORLD.w - 0.02); r[end].y = clamp(y, 0.1, WORLD.h - 0.02); measure(r); for (const m of sim.men) m.offRope(r); };
+  /* the bit of it you can see: a chain of points pinned at the ends and wherever a hand or foot has hold of it */
+  function relax(r, dt) {
+    const P = r.pts, L = r.len / ROPE_N, pin = r.on.map(o => ({ i: clamp(Math.round(o.s / L), 1, ROPE_N - 1), x: o.x, y: o.y }));
+    for (const p of P) { const vx = (p.x - p.px) * 0.985, vy = (p.y - p.py) * 0.985; p.px = p.x; p.py = p.y; p.x += vx; p.y += vy - GRAV * dt * dt; }
+    for (let k = 0; k < 14; k++) { P[0].x = r.a.x; P[0].y = r.a.y; P[ROPE_N].x = r.b.x; P[ROPE_N].y = r.b.y; for (const q of pin) { P[q.i].x = q.x; P[q.i].y = q.y; } for (let i = 0; i < ROPE_N; i++) { const a = P[i], b = P[i + 1], dx = b.x - a.x, dy = b.y - a.y, d = hyp(dx, dy) || 1e-6, e = (d - L) / d / 2; a.x += dx * e; a.y += dy * e; b.x -= dx * e; b.y -= dy * e; } }
+    P[0].x = r.a.x; P[0].y = r.a.y; P[ROPE_N].x = r.b.x; P[ROPE_N].y = r.b.y; for (const q of pin) { P[q.i].x = q.x; P[q.i].y = q.y; }
+  }
+  let tick = 0; W.stepRopes = dt => { if (!sim.ropes.length || ++tick % 2) return; for (const r of sim.ropes) relax(r, dt * 2); };
+  const pointAt = W.ropePoint = (r, s) => { const k = clamp(s / r.len, 0, 1) * ROPE_N, i = Math.min(ROPE_N - 1, Math.floor(k)), a = r.pts[i], b = r.pts[i + 1], u = k - i; return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u) }; };
+  /* the closest bit of rope to a point */
+  W.ropeNear = (r, x, y) => { let best = null; for (let i = 0; i < ROPE_N; i++) { const a = r.pts[i], b = r.pts[i + 1], dx = b.x - a.x, dy = b.y - a.y, u = clamp(((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1), 0, 1), px = a.x + dx * u, py = a.y + dy * u, d = hyp(px - x, py - y); if (!best || d < best.d) best = { d, x: px, y: py, s: (i + u) / ROPE_N * r.len }; } return best; };
+  /* where the rope goes when somebody's weight is on it at this x: the lowest point that both halves can still reach */
+  W.ropeLoaded = (r, x) => { const f = y => hyp(x - r.a.x, y - r.a.y) + hyp(x - r.b.x, y - r.b.y) - r.len; const k = clamp((x - r.a.x) / (r.b.x - r.a.x || 1), 0, 1); let hi = lerp(r.a.y, r.b.y, k), lo = hi - r.len; if (f(hi) > 0) return hi; for (let i = 0; i < 18; i++) { const m = (hi + lo) / 2; f(m) > 0 ? lo = m : hi = m; } return hi; };
+  sim.ropeAt = (x, y, slack = 0.16) => { let best = null; for (const r of sim.ropes) { for (const e of ['a', 'b']) { const d = hyp(r[e].x - x, r[e].y - y); if (d < Math.max(0.2, slack) && (!best || d < best.d)) best = { r, end: e, d: d * 0.5 }; } const n = W.ropeNear(r, x, y); if (n.d < slack && (!best || n.d < best.d)) best = { r, d: n.d }; } return best; };
+}
+
+/* ---------- one man on a rope ---------- */
+function createRoper(a) {
+  const { man, W, B, S, say, go, setAct, setFacing, armTo, arm, legTo, leg, upright, drive, limp, pull, pos, at, handPos, anklePos, shoulderPos, headPos, kneePos, groundAt, rayHit, toStand, ego, M, scare } = a, { sim, V, world, planck, ground } = W, me = () => pos(man.pelvis); B.rope = null;
+  const held = [null, null];
+  function letGo(i) { const h = held[i]; if (!h) return; for (const j of h.j) if (j) world.destroyJoint(j); h.r.on.splice(h.r.on.indexOf(h.mark), 1); held[i] = null; }
+  const offAll = () => { letGo(0); letGo(1); const K = B.rope; if (K && K.mark) K.r.on.splice(K.r.on.indexOf(K.mark), 1); B.rope = null; };
+  man.offRope = r => { if (B.rope && (!r || B.rope.r === r)) { offAll(); if (B.st === 'rope') { go('fall'); B.noStand = 0.2; B.ropeCd = 0.6; } } };
+  /* two leashes, one to each end, as long as the rope on that side */
+  function hold(i, r, s) {
+    letGo(i); s = clamp(s, 0.06, r.len - 0.06); const b = man.arms[i].fa.b, mk = (p, l) => world.createJoint(planck.RopeJoint({ bodyA: ground, bodyB: b, localAnchorA: V(p.x, p.y), localAnchorB: V(0, -FARM), maxLength: Math.max(0.03, l), collideConnected: true }));
+    const q = handPos(i), mark = { s, x: q.x, y: q.y }; held[i] = { r, s, mark, j: [mk(r.a, s), mk(r.b, r.len - s)] }; r.on.push(mark);
+  }
+  const ropeDir = (r, dir) => dir > 0 ? r.b : r.a;
+  const slope = r => Math.atan2(r.b.y - r.a.y, r.b.x - r.a.x);      // up to the right is positive
+
+  /* ---------- getting on ---------- */
+  function start(r, s, mode, dir, extra) {
+    offAll(); for (const q of man.parts) a.ghostOff(q); go('rope'); const K = B.rope = { r, s, mode, dir, t: 0, next: 0, tilt: 0, tiltV: rand(-0.3, 0.3), from: { x: me().x, y: me().y, pp: B.pp, cp: B.cp }, ...extra }; B.act = { name: 'rope', t: 0, dur: 99 }; B.bal.length = 0;
+    if (mode === 'walk') { K.mark = { s, x: 0, y: 0 }; r.on.push(K.mark); say('ropeWalk', 2, 1.5); } else { for (const i of [0, 1]) hold(i, r, clamp(s + (i ? -0.11 : 0.11) * (dir || 1), 0.08, r.len - 0.08)); if (mode !== 'catch') say(mode === 'swing' ? 'ropeSwing' : 'ropeGrab', 2, 1.2); } if (mode === 'catch') K.mode = 'hang'; return K;
+  }
+  /* falling past one? grab it */
+  function snatch() {
+    if (!sim.ropes.length || B.ropeCd > 0 || B.held || B.koT > 0 || B.limpT > 0 || B.tr || B.fly || B.cling || B.speed > 9.5 || B.bal.length) return false; const want = B.ropeJump; if (!want && (B.v.y > -0.3 || B.dropping || B.hop > 0 || B.jumping > 0)) return false;
+    for (const r of want ? [want] : sim.ropes) { if (!sim.ropes.includes(r)) continue; const s = shoulderPos(), n = W.ropeNear(r, s.x, s.y + 0.3); if (n.d > (want ? 0.62 : 0.55) || n.s < 0.12 || n.s > r.len - 0.12) continue; if (!want && Math.random() > 0.25) continue; B.ropeJump = null; const K = start(r, n.s, 'catch', man.f); if (!want) { say('ropeCaught', 4, 1.2); scare(0.6); K.mode = 'hang'; K.until = 1; } else Object.assign(K, B.ropePlan || { mode: 'hang' }); B.ropePlan = null; return true; } return false;
+  }
+
+  /* ---------- on it ---------- */
+  function step(dt) {
+    const K = B.rope, T = sim.time; if (!K || !sim.ropes.includes(K.r)) { offAll(); go('fall'); return; } K.t += dt; B.act.t = K.t; if (B.held || B.koT > 0) { offAll(); go('fall'); return; }
+    if (K.t > 45) { drop(); return; } if (K.mode === 'walk') walk(K, dt); else dangle(K, dt);
+  }
+  function drop(line) { offAll(); go('fall'); B.noStand = 0.1; B.ropeCd = 1.2; B.trip = false; if (line) say(line, 3, 1.2); }
+  const below = () => { const p = me(), g = groundAt(p.x, p.y + 0.1, 8); return g ? p.y - g.y : 9; };
+
+  /* hanging: still, hand over hand, or swinging */
+  function dangle(K, dt) {
+    const { r } = K, T = sim.time, p = me(), n = held.filter(Boolean).length; if (!n) { drop('slip'); return; } for (const i of [0, 1]) if (held[i]) { const q = handPos(i); held[i].mark.x = q.x; held[i].mark.y = q.y; }
+    const g = { x: 0, y: 0 }; for (const h of held) if (h) { g.x += h.mark.x / n; g.y += h.mark.y / n; } const s = held.filter(Boolean).reduce((t, h) => t + h.s, 0) / n; K.s = s; B.refY = p.y - HIP_H; B.effort = K.mode === 'swing' ? 0 : 0.2; B.look = { x: g.x + (K.dir || man.f) * 0.6, y: g.y + (K.mode === 'swing' ? -0.6 : 0.1) };
+    const steep = Math.abs(slope(r)), v = man.chest.b.getLinearVelocity();
+    // the arms do some of the work: he holds himself up near the rope rather than hanging like washing
+    const lift = K.mode === 'swing' ? 0.2 : 0.62, want = g.y - (K.mode === 'swing' ? 0.82 : 0.7), fy = clamp(M * lift * GRAV + M * 34 * (want - p.y) - M * 7 * v.y, 0, M * GRAV * 1.25); for (const q of [man.pelvis, man.chest]) q.b.applyForce(V(0, fy / 2), q.b.getWorldCenter(), true);
+    for (const i of [0, 1]) if (held[i]) { const A = man.arms[i]; limp(A.jS, 0.1); drive(A.jE, K.mode === 'swing' ? 0.12 : 0.75, 0.35, 8); held[i].age = (held[i].age || 0) + dt; }
+    if (K.mode === 'swing') { swing(K, p, g, dt); return; }
+    const w = K.mode === 'hang' ? 3 : 8; for (const i of [0, 1]) leg(i, steep > 0.9 ? 0.9 + 0.35 * Math.sin(T * w + i * Math.PI) : 0.35 + 0.3 * Math.sin(T * w + i * Math.PI), steep > 0.9 ? -1.1 : -0.6, 0.35); drive(man.jWaist, 0, 0.4); drive(man.jNeck, 0.3, 0.5); upright(man.chest, 0.05, 90, 12, 45);
+    if (K.mode === 'hang') {                                   // what now? along it, or down
+      if (K.t > (K.until || 0.8)) { const low = below() < 2.3, d = r.b.y > r.a.y + 0.3 ? 1 : r.a.y > r.b.y + 0.3 ? -1 : Math.sign(r.len / 2 - s) || 1, to = [d, -d].find(d => landing(r, d)); if (low && Math.random() < 0.6 || !to) { if (below() < 4.2) drop('ropeDrop'); else { K.mode = 'go'; K.dir = d; } } else { K.mode = 'go'; K.dir = to; } } return;
+    }
+    // hand over hand
+    const dir = K.dir, end = dir > 0 ? r.len : 0; if (man.f !== dir && steep < 1.1) setFacing(dir); if (K.reach === undefined) { const back = !held[0] ? 0 : !held[1] ? 1 : (held[0].s - held[1].s) * dir < 0 ? 0 : 1; K.reach = back; K.rt = 0; letGo(back); }
+    const i = K.reach, o = held[1 - i]; K.rt += dt; if (!o) { drop('slip'); return; } const ahead = clamp(o.s + dir * (steep > 0.9 ? 0.3 : 0.34), 0.07, r.len - 0.07), E = ropeDir(r, dir), dx = E.x - o.mark.x, dy = E.y - o.mark.y, d = hyp(dx, dy) || 1, step = Math.abs(ahead - o.s), tx = o.mark.x + dx / d * step, ty = o.mark.y + dy / d * step, u = clamp(K.rt / 0.3, 0, 1);
+    armTo(i, tx, ty + 0.05, 1.1, 170); const along = M * 5.5 * u; for (const q of [man.pelvis, man.chest]) q.b.applyForce(V(clamp(along * Math.sign(tx - p.x + dir * 0.05) - M * 1.8 * v.x, -M * 6, M * 6) / 2, steep > 0.5 ? M * 3 * Math.max(0, dy / d) * u / 2 : 0), q.b.getWorldCenter(), true);
+    const L = lip(r, dir); if (L && p.y < L.y - 0.1) for (const q of [man.pelvis, man.chest, man.head]) { const c = q.b.getWorldCenter(), gap = 0.24 - (c.x - L.x) * L.out; if (gap > 0 && gap < 0.8) q.b.applyForce(V(L.out * q.mass * (150 * gap - 14 * q.b.getLinearVelocity().x * L.out), 0), c, true); }      // keep out from under the edge he's climbing to
+    const h = handPos(i); if (hyp(h.x - tx, h.y - ty) < 0.13 || K.rt > 0.5) { hold(i, r, ahead); K.reach = undefined; sim.events.push({ type: 'step', x: tx, y: ty, hard: false }); B.sta = Math.max(0, B.sta - 0.008); if (Math.random() < 0.1) say('climb', 1, 1); }
+    if (Math.abs(end - o.s) < 0.42) { const low = L && L.y - man.chest.b.getWorldCenter().y; if (low > 0.66 && low < 1.4 && (K.top = (K.top || 0) + dt) < 0.9) return; /* one more pull: the edge is still too high to reach */ arrive(K, dir); }
+    else if (K.down && below() < 2.1) drop('ropeDrop');
+  }
+  /* is there anywhere to stand at that end? */
+  function landing(r, dir) { const E = ropeDir(r, dir); let best = null; for (const k of [0.35, 0.6, -0.35, -0.6, 0.1]) { const g = groundAt(E.x + k, E.y + 0.7, 3.2); if (g && E.y - g.y < 2.5 && (!best || E.y - g.y < best.up - 0.05) && !rayHit(E.x + k, g.y + 0.2, E.x + k, g.y + 1.8, false)) best = { x: E.x + k, y: g.y, up: E.y - g.y }; } return best; }
+  /* the edge at that end, if it's one he'd have to climb up over */
+  const lip = (r, dir) => { const E = ropeDir(r, dir); return LEDGES.find(L => hyp(L.x - E.x, L.y - E.y) < 0.7) || null; };
+  function arrive(K, dir) {
+    const K0 = K.r, l = landing(K0, dir), p = me(); S.climbs++; B.relief = 1; if (!l) { if (below() < 4.5) drop('ropeDrop'); else { K.dir = -dir; K.reach = undefined; } return; }
+    offAll(); B.ropeCd = 1.5; const d = Math.sign(l.x - p.x) || dir; setFacing(d); if (p.y - l.y > 0.45) { go('fall'); B.noStand = 0.05; for (const q of man.parts) q.b.setLinearVelocity(V(clamp((l.x - p.x) * 2.2, -2, 2), 0.6)); say('ropeDone', 2, 1.4); }      // step down onto it
+    else {
+      const L = lip(K0, dir), c = man.chest.b.getWorldCenter(), under = L && p.y < L.y; go('fall'); B.jumping = 1; B.ledgeCd = 0; B.noStand = 0.3;
+      const vx = under ? clamp((L.x + L.out * 0.16 - c.x) * 4, -1.4, 1.4) : d * 0.9, vy = under ? Math.sqrt(2 * GRAV * clamp(L.y - 0.5 - c.y, 0.1, 0.5)) : 1.6; for (const q of man.parts) q.b.setLinearVelocity(V(vx, vy));
+    }                                                                                                             // grab the ledge and climb up
+  }
+  /* pump, pump, pump… and away */
+  function swing(K, p, g, dt) {
+    const v = B.v.x, T = sim.time, dir = Math.sign(v) || man.f, off = p.x - g.x; if (Math.abs(v) > 0.5 && dir !== man.f && Math.abs(off) < 0.12) setFacing(dir); const push = K.t < K.T ? 3.4 : 0; for (const q of man.parts) q.b.applyForce(V(clamp(dir * push, -4, 4) * q.mass * (Math.abs(off) < 0.75 ? 1 : 0), 0), q.b.getWorldCenter(), true);
+    const fwd = v * man.f > 0 ? clamp(Math.abs(v) / 2, 0, 1) : -0.3; for (const i of [0, 1]) leg(i, 0.3 + 1.1 * Math.max(0, fwd), fwd > 0 ? -0.25 : -1.1, 0.5, 12); drive(man.jWaist, fwd > 0 ? -0.3 : 0.15, 0.4); drive(man.jNeck, 0.1, 0.4); B.joy = ego.thrill ? 1 : B.joy;
+    if (Math.abs(v) > 1.6 && !(K.whee > T)) { K.whee = T + 2.2; say('ropeWhee', 3, 1.1); B.stunt = { t: T, kind: 'flip' }; }
+    if (K.t > K.T && (Math.abs(v) > 1.4 && B.v.y > 0.15 && off * v > 0 || K.t > K.T + 3)) { S.vaults++; a.wants().feel('fun', -0.35); for (const q of man.parts) { const u = q.b.getLinearVelocity(); q.b.setLinearVelocity(V(u.x * 1.15, u.y + 0.6)); } drop('ropeFly'); }
+  }
+
+  /* ---------- tightrope ----------
+     Arms out, tipping one way and then the other. If it gets away from him he grabs the rope, or he doesn't. */
+  function walk(K, dt) {
+    const { r } = K, T = sim.time, p = me(), dir = K.dir, E = ropeDir(r, dir), total = r.b.x - r.a.x || 1; if (man.f !== dir) setFacing(dir); const settle = ease(K.t / 0.6);
+    K.tiltV += (3.4 * K.tilt + (ego.poise || 1) * (Math.sin(T * 2.3 + man.id) * 1.3 + rand(-13, 13) * 0.35 + (K.gust > 0 ? K.gustD * 2.4 : 0))) * dt; if (K.gust === undefined || (K.gust -= dt) < -2.6) { K.gust = K.gust === undefined ? -rand(0, 2) : rand(0.2, 0.5); K.gustD = pick([-1, 1]); }      // every so often it nearly gets away from him
+    K.tiltV -= (6.2 * K.tilt + 2.1 * K.tiltV) * dt * (Math.abs(K.tilt) > 0.3 ? 0.75 : 1); K.tilt += K.tiltV * dt; const wobble = Math.abs(K.tilt);
+    K.x = (K.x === undefined ? clamp(p.x, r.a.x + 0.05, r.b.x - 0.05) : K.x) + dir * dt * settle * (wobble > 0.25 ? 0.08 : 0.55 * ego.pace); const y = W.ropeLoaded(r, K.x); K.mark.s = clamp(hyp(K.x - r.a.x, y - r.a.y) , 0.02, r.len - 0.02); K.mark.x = K.x; K.mark.y = y; K.s = K.mark.s; B.refY = y;
+    const tx = lerp(K.from.x, K.x + K.tilt * 0.16, settle), ty = lerp(K.from.y, y + HIP_H - 0.07 + 0.02 * Math.sin(T * 6), settle), v = man.pelvis.b.getLinearVelocity(); if (hyp(p.x - tx, p.y - ty) > 0.6) { drop('slip'); return; }
+    const fy = clamp(M * (GRAV * 0.96 + 110 * (ty - p.y) - 16 * v.y), 0, M * GRAV * 2), fx = clamp(M * (95 * (tx - p.x) - 16 * v.x), -M * 9, M * 9); for (const q of [man.pelvis, man.chest]) q.b.applyForce(V(fx / 2, fy / 2), q.b.getWorldCenter(), true); upright(man.pelvis, K.tilt * 0.5, 420, 36, 200); upright(man.chest, K.tilt * dir * 1.1 + 0.03, 430, 38, 210); drive(man.jWaist, 0, 0.5); drive(man.jNeck, -0.25, 0.5); B.look = { x: p.x + dir * 1.2, y: y + 0.2 }; if (wobble > 0.2) { scare(0.5 + wobble); }
+    const ph = (K.x - r.a.x) / 0.36; for (const i of [0, 1]) { const u = ((ph * dir + i) % 2 + 2) % 2, sw = u < 1, k = sw ? ease(u) : 0, fx = sw ? lerp(K.x - dir * 0.18, K.x + dir * 0.18, k) : lerp(K.x + dir * 0.18, K.x - dir * 0.18, u - 1), gy = W.ropeLoaded(r, clamp(fx, r.a.x, r.b.x)); legTo(i, fx, Math.max(gy, y) + ANKLE + (sw ? 0.07 * Math.sin(Math.PI * u) : 0), 0.9, 0); pull(man.legs[i].ft, 0, 0, fx, Math.max(gy, y) + ANKLE + (sw ? 0.07 * Math.sin(Math.PI * u) : 0), 900, 40, 160, man.pelvis); }
+    const flap = wobble > 0.22 ? 0.7 * Math.sin(T * 19) : 0.1 * Math.sin(T * 3); arm(0, 1.5 + flap + K.tilt, 0.12, 0.6, 16); arm(1, -1.45 + flap - K.tilt, 0.12, 0.6, 16);
+    if (wobble > 0.24 && !(K.yell > T)) { K.yell = T + 2.2; say('ropeWobble', 3, 1.1); }
+    if (wobble > 0.62) { const s = K.s; offAll(); if (Math.random() < 0.62 && !B.fallingOff) { start(r, s, 'catch', dir); B.rope.mode = 'hang'; B.rope.until = 1.1; say('ropeCaught', 4, 1.2); for (const q of man.parts) q.b.setLinearVelocity(V(0, -0.5)); } else { go('fall'); B.trip = true; B.ropeCd = 0.35; say('slip', 4, 1.2); } return; }
+    if ((E.x - K.x) * dir < 0.12) { const l = landing(r, dir), q = { x: E.x, y: E.y }; offAll(); B.ropeCd = 1.5; S.climbs++; B.stunt = { t: T, kind: 'climb' }; B.relief = 1.4; a.wants().feel('pride', -0.4); if (l && l.up < 0.35) { go('fall'); for (const z of man.parts) z.b.setLinearVelocity(V(dir * 1.5, 1.2)); B.noStand = 0.1; } else go('fall'); say('ropeDone', 3, 1.5); }
+  }
+
+  /* ---------- what could he do with the ropes from here? ----------
+     A list of { verb, go, x, dir, to }: `to` is the level he'd end up on. */
+  function options() {
+    const out = [], p = me(), here = zone(p.x, p.y); if (B.st !== 'stand') return out;
+    for (const r of sim.ropes) {
+      const flat = Math.abs(slope(r)) < 0.5, busy = sim.men.some(m => m !== man && m.B.rope && m.B.rope.r === r); if (busy) continue;
+      for (const dir of [1, -1]) {                             // an end at his feet, leading away over a drop
+        const E = ropeDir(r, -dir), F = ropeDir(r, dir), g = groundAt(E.x - dir * 0.2, E.y + 0.5, 1); if (!g || Math.abs(g.y - E.y) > 0.4 || zone(E.x - dir * 0.2, g.y + 0.8) !== here || Math.abs(g.y - B.refY) > 0.5) continue; const l = landing(r, dir), to = l ? zone(l.x, l.y + 0.8) : null;
+        if (flat && Math.abs(E.y - F.y) < r.span * 0.45) out.push({ verb: 'tightrope', r, x: E.x - dir * 0.24, dir, to, go: () => setAct('toRope', 10, { r, x: E.x - dir * 0.24, dir, how: 'walk' }) });
+        out.push({ verb: 'monkey', r, x: E.x - dir * 0.24, dir, to, go: () => setAct('toRope', 10, { r, x: E.x - dir * 0.24, dir, how: 'under' }) });
+      }
+      let best = null; for (let k = 1; k < ROPE_N; k++) { const q = r.pts[k], h = q.y - B.refY; if (h < 1.5 || h > 2.62 || k / ROPE_N * r.len < 0.55 || (1 - k / ROPE_N) * r.len < 0.55 || zone(q.x, B.refY + 0.8) !== here) continue; const g = groundAt(q.x, B.refY + 0.6, 1.2); if (!g || Math.abs(g.y - B.refY) > 0.12 || rayHit(q.x, B.refY + 1, q.x, q.y, true)) continue; const d = Math.abs(q.x - p.x); if (!best || d < best.d) best = { d, x: q.x, h, s: k / ROPE_N * r.len }; }
+      if (best) {                                              // overhead, within a jump
+        for (const dir of [1, -1]) { const l = landing(r, dir); if (l) out.push({ verb: Math.abs(slope(r)) > 0.9 ? 'shimmy' : 'monkey', r, x: best.x, dir, to: zone(l.x, l.y + 0.8), go: () => setAct('toRope', 10, { r, x: best.x, dir, how: 'grab' }) }); }
+        if (r.sag > 0.35) out.push({ verb: 'swing', r, x: best.x, dir: man.f, to: null, go: () => setAct('toRope', 10, { r, x: best.x, dir: man.f, how: 'swing' }) });
+      }
+    } return out;
+  }
+  /* walking to it and getting on. Returns true while it's busy */
+  function approach(A, dt) {
+    const { r } = A, p = me(); if (!sim.ropes.includes(r) || A.t > A.dur) return 'done'; const E = ropeDir(r, -A.dir); B.look = A.how === 'walk' || A.how === 'under' ? { x: E.x + A.dir, y: E.y } : { x: A.x, y: B.refY + 2.2 };
+    if (!a.goTo(A, A.x, 1.1) || B.act !== A) return 'going'; if (Math.abs(B.v.x) > 0.25) return 'going'; setFacing(A.dir); if ((A.set = (A.set || 0) + dt) < 0.3) return 'set';
+    if (A.how === 'walk') { start(r, 0.15, 'walk', A.dir); return 'on'; }
+    if (A.how === 'under') { const s = A.dir > 0 ? 0.42 : r.len - 0.42, q = W.ropePoint(r, s); for (const z of man.parts) z.b.setLinearVelocity(V(A.dir * 1.9, 0.9)); go('fall'); B.noStand = 0.6; B.ropeJump = r; B.ropePlan = { mode: 'go', dir: A.dir }; B.ropeCd = 0; B.ledgeCd = 1; return 'on'; }
+    const n = W.ropeNear(r, shoulderPos().x, shoulderPos().y + 0.5), s = shoulderPos(), need = n.y - (s.y + ARM * 0.9), plan = A.how === 'swing' ? { mode: 'swing', T: rand(3.5, 6) } : { mode: 'go', dir: A.dir }; A.load = (A.load || 0) + dt; if (A.load < 0.26) return 'set';
+    for (const z of man.parts) z.b.setLinearVelocity(V(clamp((n.x - s.x) * 2, -0.9, 0.9), Math.sqrt(2 * GRAV * clamp(need + 0.2, 0.06, 0.75)))); go('fall'); B.noStand = 0.4; B.ropeJump = r; B.ropePlan = plan; B.ropeCd = 0; return 'on';
+  }
+  return { step, start, snatch, options, approach, offAll, held };
+}

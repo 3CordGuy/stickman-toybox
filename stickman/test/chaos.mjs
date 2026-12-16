@@ -1,10 +1,10 @@
 // Grab, fling, copy, delete and pop everything at random, then check everyone ends up on their feet and in one piece.
 //   node test/chaos.mjs [rounds] [people] [seed offset]
 import { load, DT } from './load.mjs';
-const rounds = +process.argv[2] || 24, people = +process.argv[3] || 2, off = +process.argv[4] || 0; let errs = 0, nan = 0, resets = 0, acts = 0, slow = 0, sep = 0, chains = 0, coll = 0; const bad = [];
+const rounds = +process.argv[2] || 24, people = +process.argv[3] || 2, off = +process.argv[4] || 0, arena = process.argv[5]; let errs = 0, nan = 0, resets = 0, acts = 0, slow = 0, sep = 0, chains = 0, coll = 0; const bad = [];
 for (let k = 1; k <= rounds; k++) {
   const s = load(k * 13 + off); if (people > 1) s.addMan(6.6); let x = (k + off) * 7919; const R = () => { x = (x * 1103515245 + 12345) & 0x7fffffff; return x / 0x7fffffff; };
-  s.pointer.active = true; s.addCrate(5.6, .345); s.addBall(3.4, .25); s.addLadder(7.9, 1.675); s.addTrampoline(12.35, 1.79); s.addBalloon(3.9, 2.6);
+  s.pointer.active = true; if (arena) s.setArena(arena); else { s.addCrate(5.6, .345); s.addBall(3.4, .25); s.addLadder(7.9, 1.675); s.addTrampoline(12.35, 1.79); s.addBalloon(3.9, 2.6); }
   try {
     const N = (t, cb) => { for (let i = 0; i < t / DT; i++) { cb && cb(i * DT); const t0 = performance.now(); s.step(DT); slow = Math.max(slow, performance.now() - t0); s.events.length = 0; if (i % 30 === 0) for (const m of s.men) { const p = m.pos(m.pelvis); if (p.x !== p.x) nan++; if (m.B.cling) chains++; if (m.clash) coll++; for (const o of m.joints) { const a = o.j.getAnchorA(), b = o.j.getAnchorB(); sep = Math.max(sep, Math.hypot(a.x - b.x, a.y - b.y)); } } } };
     N(1);

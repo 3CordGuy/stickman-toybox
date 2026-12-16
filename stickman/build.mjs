@@ -3,7 +3,7 @@
 //   node stickman/build.mjs out.html   → somewhere else
 import fs from 'fs'; import path from 'path'; import { fileURLToPath } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url)), read = f => fs.readFileSync(path.join(here, f), 'utf8');
-const SIM = ['room', 'people', 'lines', 'world', 'body', 'brain', 'food', 'fight', 'social', 'wants'].filter(f => fs.existsSync(path.join(here, 'src', f + '.js')));
+const SIM = ['room', 'people', 'lines', 'world', 'body', 'brain', 'rope', 'food', 'fight', 'social', 'wants'].filter(f => fs.existsSync(path.join(here, 'src', f + '.js')));
 const font = fs.readFileSync(path.join(here, 'vendor/caveat-brush.woff2')).toString('base64');
 const parts = {
   '/*FONT*/': `  @font-face { font-family: "Caveat Brush"; src: url(data:font/woff2;base64,${font}) format("woff2"); }`,

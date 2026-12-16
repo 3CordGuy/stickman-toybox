@@ -9,7 +9,7 @@
   :root { --ink: #15211f; --paper: #fffaf0; --tape: #f4bd22; --wall: #c4dbd0; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wall); overscroll-behavior: none; }
   canvas { position: fixed; inset: 0; display: block; touch-action: none; -webkit-user-select: none; user-select: none; }
-  canvas.can-grab { cursor: grab; } canvas.holding { cursor: grabbing; }
+  canvas.can-grab { cursor: grab; } canvas.holding { cursor: grabbing; } canvas.laying { cursor: crosshair; }
   #bar { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: calc(100vw - 24px); }
   button { font: 18px/1 "Caveat Brush", "Marker Felt", "Comic Sans MS", cursive; color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; min-height: 44px; padding: 0 14px; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
   button:disabled { opacity: .45; cursor: default; }
@@ -39,7 +39,9 @@
   #menu-name { font: 15px/1 "Caveat Brush", "Marker Felt", cursive; color: #5d726b; padding: 10px 14px 4px; } #menu-name::first-letter { text-transform: uppercase; }
   #menu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; } #menu button:hover, #menu button:focus-visible { background: var(--tape); outline: none; }
   #menu canvas { position: static; touch-action: auto; width: 26px; height: 26px; flex: none; } #menu kbd { margin-left: auto; padding-left: 18px; font: 14px/1 system-ui, sans-serif; color: #5d726b; } @media (pointer: coarse) { #menu kbd { display: none; } }
-  #hint { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; font: 21px/1.25 "Caveat Brush", "Marker Felt", "Comic Sans MS", cursive; color: var(--paper); text-align: center; pointer-events: none; transition: opacity .5s; width: max-content; max-width: calc(100vw - 32px); text-shadow: 0 0 6px #234a42, 0 0 6px #234a42; }
+  #menu canvas.thumb { width: 72px; height: auto; border: 1.5px solid var(--ink); border-radius: 5px; } #menu button[aria-current] span::after { content: ' ✓'; }
+  #tip { position: fixed; left: 50%; bottom: max(58px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; padding: 10px 16px; font: 21px/1.2 "Caveat Brush", "Marker Felt", cursive; background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; pointer-events: none; text-align: center; width: max-content; max-width: calc(100vw - 48px); box-sizing: border-box; } #tip[hidden] { display: none; } @media (pointer: coarse) { #tip .mouse { display: none; } }
+  #hint { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; font: 21px/1.25 "Caveat Brush", "Marker Felt", "Comic Sans MS", cursive; color: var(--paper); text-align: center; pointer-events: none; transition: opacity .5s; width: max-content; max-width: calc(100vw - 32px); text-shadow: 0 0 6px var(--mass, #234a42), 0 0 6px var(--mass, #234a42); }
   #hint .touch { display: none; } @media (pointer: coarse) { #hint .touch { display: inline; } #hint .mouse { display: none; } }
   #hint.gone .grab, #hint.added .add { display: none; }
   @media (max-width: 560px) { button { font-size: 16px; padding: 0 11px; } #bar { gap: 6px; justify-content: center; left: 12px; } }
@@ -62,11 +64,13 @@
   <button id="fight" title="G">Fight!</button>
   <button id="mood" aria-pressed="true" aria-controls="bond">Mood</button>
   <button id="mate" title="F" aria-pressed="true">Twig</button>
+  <button id="arena" title="A" aria-haspopup="menu" aria-expanded="false">Arena</button>
   <button id="slow" title="S" aria-pressed="false">Slow motion</button>
   <button id="sound" title="M" aria-pressed="true">Sound</button>
   <button id="reset" title="R">Start over</button>
 </div>
 <div id="menu" role="menu" aria-labelledby="menu-name" hidden><div id="menu-name"></div><div id="menu-list"></div></div>
+<p id="tip" hidden>Now click where the other end goes. <span class="mouse">Right-click to cancel.</span></p>
 <p id="hint"><span class="grab">Grab either of them by any limb and throw. </span><span class="add"><span class="mouse">Right-click</span><span class="touch">Press and hold</span> anywhere to add things.</span></p>
 <script>
 /*SIM*/

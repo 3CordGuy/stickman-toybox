@@ -11,11 +11,18 @@ function createSim(planck, opts = {}) {
   const sim = { world, time: 0, events: [], props: [], men: [], pointer: { x: 7, y: 5, vx: 0, vy: 0, active: false }, grab: null, hits: [] };
 
   const CAT_WORLD = 1, CAT_MAN = 2, CAT_PROP = 4;
-  for (const s of SOLIDS) {
+  /* ---------- the arena's solid parts ---------- */
+  let bones = [];
+  function buildArena(id) {
+    for (const b of bones) world.destroyBody(b); bones = []; useArena(id); for (const s of SOLIDS) bones.push(solidBody(s));
+  }
+  function solidBody(s) {
     const b = world.createBody({ position: V((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2) });
     b.createFixture({ shape: planck.Box((s.x1 - s.x0) / 2, (s.y1 - s.y0) / 2), friction: 0.8, filterCategoryBits: CAT_WORLD });
-    b.setUserData({ solid: s });
+    b.setUserData({ solid: s }); return b;
   }
+
+  buildArena(opts.arena);
 
   /* Height of the first surface at x, looking down from yTop. Balls are not a floor. */
   function groundAt(x, yTop, depth = 6) {
@@ -111,7 +118,7 @@ function createSim(planck, opts = {}) {
     if (!alive(b)) return null; const u = b.getUserData(), q = b.getPosition(), a = b.getAngle(), w = u.hw || u.r || u.s / 2; let n;
     const free = (x, y) => x > w + 0.05 && x < WORLD.w - w - 0.05 && y < WORLD.h - 0.3 && !SOLIDS.some(s => x + w * 0.9 > s.x0 && x - w * 0.9 < s.x1 && y > s.y0 - 0.1 && y < s.y1 + 0.05) && !sim.props.some(o => o !== b && !o.getUserData().ladder && hyp(o.getPosition().x - x, o.getPosition().y - y) < w * 1.5);
     const spot = [[2.15 * w + 0.05, 0.05], [-2.15 * w - 0.05, 0.05], [0, 2.2 * (u.hh || w) + 0.08]].map(d => ({ x: q.x + d[0], y: q.y + d[1] })).find(p => free(p.x, p.y)) || { x: clamp(q.x, w + 0.1, WORLD.w - w - 0.1), y: Math.min(q.y + 2.2 * (u.hh || w), WORLD.h - 0.5) };
-    if (u.ladder) { const L = LEDGES.filter(L => !ladderAt(L)).sort((a, c) => Math.abs(a.x - q.x) - Math.abs(c.x - q.x))[0]; n = L ? sim.addLadder(hookX(L), 2.3, 0.04) : sim.addLadder(clamp(q.x + 0.7, 0.5, WORLD.w - 0.5), q.y + 0.4, a + 0.3); }
+    if (u.ladder) { const L = LEDGES.filter(L => L.ladder && !ladderAt(L)).sort((a, c) => Math.abs(a.x - q.x) - Math.abs(c.x - q.x))[0]; n = L ? sim.addLadder(hookX(L), 2.3, 0.04) : sim.addLadder(clamp(q.x + 0.7, 0.5, WORLD.w - 0.5), q.y + 0.4, a + 0.3); }
     else if (u.tramp) {                                          // needs level floor under both feet
       const level = x => { const a = groundAt(x - BED_HW, WORLD.h - 0.2, 9), c = groundAt(x + BED_HW, WORLD.h - 0.2, 9); return a && c && Math.abs(a.y - c.y) < 0.03 && !kind('tramp').some(o => Math.abs(o.getPosition().x - x) < 1.6) ? a.y : null; };
       const x = [q.x - 1.65, q.x + 1.65, 6, 12.35, 1.1, 3.5].find(x => x > 0.85 && x < WORLD.w - 0.85 && level(x) !== null); n = x === undefined ? sim.addTrampoline(spot.x, spot.y) : sim.addTrampoline(x, level(x) + BED_HH + 0.25);
@@ -145,7 +152,7 @@ function createSim(planck, opts = {}) {
       if (u.hook) { const k = Math.min(1, dt * 22), L = u.hook; b.setTransform(V(lerp(q.x, hookX(L), k), lerp(q.y, LAD_HH, k)), lerp(b.getAngle(), Math.round(b.getAngle() / Math.PI) * Math.PI, k)); continue; }
       if (u.hauled || !((u.want -= dt) > 0)) continue;
       const tilt = Math.abs(b.getAngle() - Math.round(b.getAngle() / Math.PI) * Math.PI), v = b.getLinearVelocity();
-      const L = LEDGES.find(L => Math.abs(q.x - hookX(L)) < 0.75 && !ladderAt(L)); if (L && tilt < 0.65 && Math.abs(q.y - LAD_HH) < 1.1 && hyp(v.x, v.y) < 5) hookLadder(b, L);
+      const L = LEDGES.find(L => L.ladder && Math.abs(q.x - hookX(L)) < 0.75 && !ladderAt(L)); if (L && tilt < 0.65 && Math.abs(q.y - LAD_HH) < 1.1 && hyp(v.x, v.y) < 5) hookLadder(b, L);
     }
   }
   function hookLadder(b, L) { const u = b.getUserData(); u.hook = L; u.hauled = false; b.setStatic(); sim.events.push({ type: 'hook', x: hookX(L), y: L.y }); }
@@ -234,6 +241,7 @@ function createSim(planck, opts = {}) {
      ONE STEP OF TIME
      ==================================================================== */
   const W = { planck, V, world, ground, sim, groundAt, rayHit, alive, grabbed, kind, crates, soft, passThrough, throwFrom, stringEnd, ladderAt, hookLadder, flight, looseBalloon, recent: [], plain: !!opts.plain, CAT_WORLD, CAT_MAN, CAT_PROP };
+  createRopes(W);
   let nextId = 0;
   sim.addMan = (x = 8.2) => { const m = createMan(W, nextId++, x); sim.men.push(m); m.begin(); return m; };
   sim.removeMan = m => {
@@ -281,7 +289,7 @@ function createSim(planck, opts = {}) {
     const hits = sim.hits; sim.hits = [];
     for (const b of kind('tramp')) b.getUserData().sag *= 0.9;
     for (const m of sim.men) m.step(dt, hits);
-    softPhysics(dt); for (const b of kind('balloon')) if (!sim.men.some(m => m.B.bal.includes(b))) looseBalloon(b);
+    W.stepRopes(dt); softPhysics(dt); for (const b of kind('balloon')) if (!sim.men.some(m => m.B.bal.includes(b))) looseBalloon(b);
     ladderPhysics(dt); trampProps();
     for (const m of sim.men) m.settle(dt);
     if (sim.men.length > 1) { drift(dt); bumping(dt); pickFight(dt); }
@@ -301,6 +309,12 @@ function createSim(planck, opts = {}) {
   };
   sim.lines = LINES; sim.LEDGES = LEDGES;
   sim.reset = () => { for (const m of sim.men) m.home(); };
+  /* everything out, new walls in, everybody back on their feet */
+  sim.setArena = id => {
+    if (!ARENAS[id]) return; for (const m of sim.men) if (m.B.brawl) m.social.fight.finish(m.B.brawl, 'hand'); sim.release(); for (const b of sim.props) world.destroyBody(b); sim.props.length = 0; soft.length = 0; flung.length = 0; for (const m of sim.men) m.offRope(); sim.ropes.length = 0;
+    buildArena(id); sim.men.forEach((m, i) => { m.spawnX = ARENA.spawn[i % 2]; m.B.act = { name: 'idle', t: 0, dur: 1 }; m.B.vl = m.B.ledge = m.B.lc = null; m.home(); }); sim.startProps(); inWayAt = -1;
+  };
+  sim.startProps = () => { for (const [k, x, y, z, w, v] of ARENA.props) { if (k === 'rope') { sim.addRope(x, y, z, w, v); continue; } if (k === 'crate') sim.addCrate(x, y).setAngle(0); else if (k === 'ball') sim.addBall(x, y); else if (k === 'balloon') sim.addBalloon(x, y); else if (k === 'tramp') sim.addTrampoline(x, y); else if (k === 'food') sim.addFood(x, y); else if (k === 'ladder') { const L = LEDGES[x], b = sim.addLadder(hookX(L), LAD_HH); b.getUserData().hook = L; b.setStatic(); } } };
   /* who should go and look at this? whoever is nearest and free */
   const nearest = x => sim.men.slice().sort((a, b) => Math.abs(a.B.com.x - x) - Math.abs(b.B.com.x - x))[0];
   sim.showHim = b => nearest(b.getPosition().x).showHim(b);

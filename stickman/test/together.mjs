@@ -1,8 +1,8 @@
 // The two of them left alone with every prop: what do they get up to, and does anything get stuck?
 import { load, DT } from './load.mjs';
-const mins = +process.argv[2] || 5, seeds = +process.argv[3] || 6, all = {}; let lo = 9, hi = -9, mood = {}, downs = 0, resets = 0, long = [], gives = 0;
+const mins = +process.argv[2] || 5, seeds = +process.argv[3] || 6, arena = process.argv[4], all = {}; let lo = 9, hi = -9, mood = {}, downs = 0, resets = 0, long = [], gives = 0;
 for (let k = 1; k <= seeds; k++) {
-  const s = load(k * 31), b = s.addMan(6.6); s.addCrate(5.6, .345).setAngle(0); s.addBall(3.4, .25); s.addLadder(7.9, 1.675); s.addTrampoline(12.35, 1.79); s.addBalloon(3.9, 2.6);
+  const s = load(k * 31), b = s.addMan(6.6); if (arena) s.setArena(arena); else { s.addCrate(5.6, .345).setAngle(0); s.addBall(3.4, .25); s.addLadder(7.9, 1.675); s.addTrampoline(12.35, 1.79); s.addBalloon(3.9, 2.6); }
   const last = s.men.map(() => ({ key: '', t: 0, st: '' })), trail = [];
   for (let i = 0; i < mins * 60 / DT; i++) {
     s.step(DT); for (const e of s.events) if (e.type === 'fight') { const k = e.play ? '*PLAY FIGHT' : '*REAL FIGHT'; all[k] = (all[k] || 0) + 1; } else if (['clap', 'shove', 'throw'].includes(e.type)) all['*' + e.type] = (all['*' + e.type] || 0) + 1; else if (['thanks', 'laugh', 'snatch', 'lostTug', 'giveBalloon', 'beaned'].includes(e.key)) all['"' + e.key] = (all['"' + e.key] || 0) + 1; s.events.length = 0;

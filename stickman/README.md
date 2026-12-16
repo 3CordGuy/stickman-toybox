@@ -6,13 +6,14 @@ The source for `../stickman-ragdoll.html`. Edit the files here, then rebuild. Ch
 
 | File | What's in it |
 |---|---|
-| `src/room.js` | The room, ledges, body proportions, muscle strengths (`MUSCLE`), how much hits hurt (`PAIN`) |
+| `src/room.js` | The arenas (`ARENAS`), body proportions, muscle strengths (`MUSCLE`), how much hits hurt (`PAIN`) |
 | `src/people.js` | **Who they are**: each one's traits, habits and own lines, and the conversations only those two would have |
 | `src/lines.js` | Everything anyone might say. Each situation is a list; add to it freely |
 | `src/world.js` | Props, the cursor's grip, collisions, the bond between them, the main step |
 | `src/body.js` | One ragdoll: segments, joints, muscles |
 | `src/brain.js` | One mind: balance, reflexes, getting up, playing, deciding |
 | `src/wants.js` | **What they want**: the five needs, what everything in the room is good for (`WORTH`), and choosing |
+| `src/rope.js` | Ropes: the physics, and walking, climbing, hanging from and swinging on them |
 | `src/food.js` | Food: what each kind is worth (`FOODS`), seeing it, fetching it and eating it |
 | `src/fight.js` | Fighting: punches and kicks (`MOVES`), wrestling and throws, using the ball or a crate, running away and chasing |
 | `src/social.js` | How they treat each other, and their scripted conversations (`CHATS`) |
@@ -36,6 +37,10 @@ In the game, click the box in the corner (or press N) to watch the needs.
 
 Each has health (`B.hp`) and stamina (`B.sta`). A fight only ends when somebody's health is gone. `TOUGH` in `src/fight.js` sets how long that takes; `punch`, `guard`, `combo`, `wind` and `grit` in `src/people.js` set how each of them fights. Both bars mend slowly afterwards, and quickly with food.
 
+## Adding an arena
+
+Add an entry to `ARENAS` in `src/room.js`: its `solids` (`block`, `shelf` and `stairs` help), the `ledges` that can be grabbed, and the `zones` that count as upper levels. `wayTo()` works out routes between zones from the ledges, ladders and ropes, so nothing else needs to know. Colours and background go in `THEMES` in `src/view.js`. Then run `test/arenas.mjs` to see whether they can get around it.
+
 ## Crates as terrain
 
 `wayOver()` in `src/brain.js` picks how to get past a crate: `vault` a single one, `mount` it and walk along the top, or `scramble` across a row on hands and feet when there isn't headroom to stand. He can climb anything up to 1.5 m, which is two crates.
@@ -52,6 +57,8 @@ They run without a browser and take seconds to a minute each.
     node stickman/test/trapped.mjs all 2 # boxed in by piles of crates: does he get out?
     node stickman/test/wants.mjs          # what do they choose, why, and does it satisfy them?
     node stickman/test/fight.mjs          # who wins, what lands, how fights end
+    node stickman/test/arenas.mjs all 3   # can they get from every level to every other?
+    node stickman/test/rope.mjs 1         # tightrope, hand over hand, climbing, swinging, catching it
     node stickman/test/food.mjs 1         # do they see it, reach it, eat it, share it?
     node stickman/test/fight-button.mjs   # does "Fight!" always start one?
     node stickman/test/sit.mjs            # sitting down and getting up
