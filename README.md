@@ -2,7 +2,7 @@
 
 A physics toy for the browser. Stick (the careful one) and Twig (the daredevil) live in a room full of props. Grab either of them by any limb and throw them about, or leave them alone: they get bored, lonely and tired, climb things, play catch, make friends, fall out and fight.
 
-**To play:** download `stickman-ragdoll.html` and open it. It's a single file and works offline.
+**[Play it in your browser](https://3cordguy.github.io/stickman-toybox/)**, or download `stickman-ragdoll.html` and open it. It's a single file and works offline.
 
 **To change it:** the source is in [`stickman/`](stickman/README.md). Edit it there, then rebuild:
 
