@@ -6,7 +6,7 @@
 <!-- The game has moved to index.html. This keeps old links working.
      It fetches a fresh front page before going there: a browser may still remember the
      old one, which pointed here, and the two would bounce off each other forever. -->
-<script>fetch('./', { cache: 'reload' }).then(r => { if (r.ok) location.replace('./'); })</script>
+<script>fetch('./', { cache: 'reload' }).then(r => r.ok && r.text()).then(page => { if (page) location.replace('./'); })</script>
 </head>
 <body><a href="./?play">Play Stickman ragdoll</a></body>
 </html>
