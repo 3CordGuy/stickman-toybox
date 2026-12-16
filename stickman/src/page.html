@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Stickman ragdoll</title>
+<style>
+/*FONT*/
+  :root { --ink: #15211f; --paper: #fffaf0; --tape: #f4bd22; --wall: #c4dbd0; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--wall); overscroll-behavior: none; }
+  canvas { position: fixed; inset: 0; display: block; touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas.can-grab { cursor: grab; } canvas.holding { cursor: grabbing; }
+  #bar { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; max-width: calc(100vw - 24px); }
+  button { font: 18px/1 "Caveat Brush", "Marker Felt", "Comic Sans MS", cursive; color: var(--ink); background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; min-height: 44px; padding: 0 14px; cursor: pointer; white-space: nowrap; touch-action: manipulation; }
+  button:disabled { opacity: .45; cursor: default; }
+  button:hover { background: #fff; } button:active { transform: translateY(1px); }
+  button[aria-pressed="true"] { background: var(--tape); }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  #bond { position: fixed; top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); width: 216px; box-sizing: border-box; background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; padding: 6px 12px 9px; font: 16px/1.1 "Caveat Brush", "Marker Felt", cursive; color: var(--ink); text-align: left; white-space: normal; min-height: 0; display: block; }
+  #minds { margin-top: 9px; display: grid; gap: 4px; } #minds[hidden] { display: none; }
+  .need { display: grid; grid-template-columns: 1fr 54px 1fr; gap: 6px; align-items: center; font-size: 13px; text-align: center; }
+  .need i { height: 7px; border: 1.5px solid var(--ink); border-radius: 4px; overflow: hidden; background: #e9e2d0; display: flex; justify-content: flex-end; } .need i.twig { justify-content: flex-start; border-color: #2a3c96; }
+  .need u { display: block; height: 100%; background: #15211f; transition: width .2s; } .need .twig u { background: #2a3c96; } .need u.bad { background: #e2472a; }
+  #bond[hidden] { display: none; } #bond .names { display: flex; justify-content: space-between; align-items: baseline; } #bond b { font-weight: 400; color: #5d726b; } #bond .twig { color: #2a3c96; } #bond .tags { display: flex; justify-content: space-between; font-size: 13px; opacity: .75; }
+  #bond .meter { display: grid; grid-template-columns: 22px 1fr 22px; gap: 7px; align-items: center; margin-top: 3px; } #bond .meter svg { width: 22px; height: 22px; display: block; }
+  #bond-set { -webkit-appearance: none; appearance: none; width: 100%; height: 32px; margin: 0; background: none; cursor: grab; touch-action: none; } #bond-set:active { cursor: grabbing; }
+  #bond-set::-webkit-slider-runnable-track { height: 10px; box-sizing: border-box; border: 1.5px solid var(--ink); border-radius: 5px; background: linear-gradient(90deg, #e2472a, #f4bd22 50%, #57b36a); }
+  #bond-set::-moz-range-track { height: 7px; border: 1.5px solid var(--ink); border-radius: 5px; background: linear-gradient(90deg, #e2472a, #f4bd22 50%, #57b36a); }
+  #bond-set::-webkit-slider-thumb { -webkit-appearance: none; width: 20px; height: 20px; margin-top: -6.5px; box-sizing: border-box; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); box-shadow: 0 2px 0 rgba(21,33,31,.35); }
+  #bond-set::-moz-range-thumb { width: 16px; height: 16px; border: 2px solid var(--ink); border-radius: 50%; background: var(--paper); }
+  #bond-set:focus-visible { outline: 3px solid var(--ink); outline-offset: 0; border-radius: 8px; }
+  #bond .foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
+  #needs { font-size: 15px; min-height: 28px; padding: 0 9px; border-width: 1.5px; border-radius: 8px; } #needs::after { content: " ▾"; font-family: system-ui, sans-serif; font-size: 12px; } #needs[aria-expanded="true"]::after { content: " ▴"; } #needs[aria-expanded="true"] { background: var(--tape); }
+  @media (pointer: coarse) { #bond-set { height: 44px; } #needs { min-height: 40px; padding: 0 12px; } #bond-set::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: -9.5px; } }
+  #bond-word { font-size: 17px; }
+  #bond.bump .meter svg { animation: bump .4s; } @keyframes bump { 40% { transform: scale(1.25); } }
+  #menu { position: fixed; z-index: 2; min-width: 138px; background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; box-shadow: 0 5px 0 rgba(21,33,31,.22); }
+  #menu[hidden] { display: none; }
+  #menu-name { font: 15px/1 "Caveat Brush", "Marker Felt", cursive; color: #5d726b; padding: 10px 14px 4px; } #menu-name::first-letter { text-transform: uppercase; }
+  #menu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; } #menu button:hover, #menu button:focus-visible { background: var(--tape); outline: none; }
+  #menu canvas { position: static; touch-action: auto; width: 26px; height: 26px; flex: none; } #menu kbd { margin-left: auto; padding-left: 18px; font: 14px/1 system-ui, sans-serif; color: #5d726b; } @media (pointer: coarse) { #menu kbd { display: none; } }
+  #hint { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; font: 21px/1.25 "Caveat Brush", "Marker Felt", "Comic Sans MS", cursive; color: var(--paper); text-align: center; pointer-events: none; transition: opacity .5s; width: max-content; max-width: calc(100vw - 32px); text-shadow: 0 0 6px #234a42, 0 0 6px #234a42; }
+  #hint .touch { display: none; } @media (pointer: coarse) { #hint .touch { display: inline; } #hint .mouse { display: none; } }
+  #hint.gone .grab, #hint.added .add { display: none; }
+  @media (max-width: 560px) { button { font-size: 16px; padding: 0 11px; } #bar { gap: 6px; justify-content: center; left: 12px; } }
+  @media (max-width: 940px) { #bond { top: auto; bottom: max(64px, env(safe-area-inset-bottom)); } }
+  @media (max-width: 560px) { #bond { top: calc(var(--bar-end, 174px) + 12px); bottom: auto; } }
+  #mood { display: none; } /* on phones and tablets the mood box can be put away */
+  @media (max-width: 560px), (pointer: coarse) { #mood { display: inline-block; } .no-mood #bond { display: none; } }
+  @media (prefers-reduced-motion: reduce) { #bond.bump .meter svg { animation: none; } #hint { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="Two stickmen in a room. Drag any part of one to pick him up and throw him."></canvas>
+<div id="bond" hidden role="group" aria-label="Stick and Twig">
+  <div class="names"><span>Stick</span><span class="twig">Twig</span></div><div class="tags"><span id="tag0"></span><span id="tag1" class="twig"></span></div>
+  <div class="meter"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#e2472a" stroke="#15211f" stroke-width="1.8"/><path d="M6 8.200l4.200 1.900M18 8.200l-4.200 1.900M8 17.200c2-2.600 6-2.600 8 0" fill="none" stroke="#15211f" stroke-width="1.9" stroke-linecap="round"/><circle cx="8.800" cy="11.600" r="1.200"/><circle cx="15.200" cy="11.600" r="1.200"/></svg><input id="bond-set" type="range" min="-100" max="100" value="0" aria-label="How well they get along" title="Drag to change how they get along"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#57b36a" stroke="#15211f" stroke-width="1.8"/><path d="M7 13.500c1.500 4.500 8.500 4.500 10 0z" fill="#fffaf0" stroke="#15211f" stroke-width="1.700" stroke-linejoin="round"/><circle cx="8.800" cy="9.300" r="1.300"/><circle cx="15.200" cy="9.300" r="1.300"/></svg></div>
+  <div class="foot"><b id="bond-word"></b><button id="needs" type="button" aria-expanded="false" aria-controls="minds" title="What each of them needs (N)">Needs</button></div><div id="minds" hidden></div>
+</div>
+<div id="bar">
+  <button id="play" title="P">Play ball</button>
+  <button id="fight" title="G">Fight!</button>
+  <button id="mood" aria-pressed="true" aria-controls="bond">Mood</button>
+  <button id="mate" title="F" aria-pressed="true">Twig</button>
+  <button id="slow" title="S" aria-pressed="false">Slow motion</button>
+  <button id="sound" title="M" aria-pressed="true">Sound</button>
+  <button id="reset" title="R">Start over</button>
+</div>
+<div id="menu" role="menu" aria-labelledby="menu-name" hidden><div id="menu-name"></div><div id="menu-list"></div></div>
+<p id="hint"><span class="grab">Grab either of them by any limb and throw. </span><span class="add"><span class="mouse">Right-click</span><span class="touch">Press and hold</span> anywhere to add things.</span></p>
+<script>
+/*SIM*/
+</script>
+<!-- Planck.js physics engine (MIT), inlined so this file works on its own -->
+<script>
+/*PLANCK*/
+</script>
+<script>
+/*VIEW*/
+</script>
+</body>
+</html>

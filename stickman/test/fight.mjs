@@ -1,0 +1,17 @@
+// Fights: do they start, land, get dodged, and end?   node test/fight.mjs [how many to narrate]
+import { load, DT } from './load.mjs';
+const verb = +process.argv[2] || 0;
+for (const [name, play, props] of [['real fight, bare room', false, 0], ['real fight, crates and all', false, 1], ['play fight', true, 1]]) {
+  const n = 20, ends = {}, c = { thrown: {}, landed: {}, blocked: 0 }, won = {}, gaps = [], arms = [], len = []; let close = 0, secs = 0, falls = 0, stuck = 0, fled = 0, modes = {}, over30 = [];
+  for (let k = 1; k <= n; k++) {
+    const s = load(k * 29), a = s.men[0], b = s.addMan(6.7); a.place(5, 0); b.place(6.6, 0); if (props) { s.addCrate(3.8, .345).setAngle(0); s.addCrate(8, .345).setAngle(0); s.addBall(7.2, .25); s.addTrampoline(12.35, 1.79); } for (let i = 0; i < 1.3 / DT; i++) s.step(DT); s.events.length = 0;
+    s.bond.v = play ? .5 : -.5; a.B.grudge = play ? 0 : .8; b.B.grudge = play ? 0 : .8; s.lastFight = null; (k % 2 ? a : b).social.fight.start(k % 2 ? b : a, play); const L = []; let t = 0, last = ['', ''], down = [0, 0], prev = [null, null];
+    for (; t < 240 && !s.lastFight; t += DT) { s.step(DT); for (const e of s.events) if (e.type === 'punch') { if (!['kick', 'sweep', 'flying'].includes(e.move)) { const m = e.f > 0 === b.B.com.x > a.B.com.x ? a : b, h = m.shoulderPos(); arms.push(Math.max(...[0, 1].map(i => Math.hypot(m.handPos(i).x - h.x, m.handPos(i).y - h.y))) / .55); } c.landed[e.move] = (c.landed[e.move] || 0) + 1; if (e.blocked) c.blocked++; L.push((e.blocked ? 'blocked ' : 'HIT ') + e.move); } s.events.length = 0;
+      if (a.B.st === 'stand' && b.B.st === 'stand' && a.B.brawl) { const g = Math.abs(a.B.com.x - b.B.com.x); gaps.push(g); if (g < .5) close++; }
+      [a, b].forEach((m, j) => { const A = m.B.act, mv = A.name === 'fight' && A.move ? A.move : null; if (mv && mv !== prev[j]) { c.thrown[mv.name] = (c.thrown[mv.name] || 0) + 1; } prev[j] = mv; const key = m.B.st + (A.name === 'fight' ? ':' + A.mode : '/' + A.name); if (key !== last[j]) { L.push('SsTt'[j * 2] + ' ' + key); last[j] = key; } modes[A.name === 'fight' ? A.mode : A.name] = (modes[A.name === 'fight' ? A.mode : A.name] || 0) + DT; if (m.B.st === 'down' && !down[j]) falls++; down[j] = m.B.st === 'down'; }); }
+    const e = s.lastFight; if (!e) { stuck++; over30.push(L.slice(-12).join(' → ')); } else { ends[e.how] = (ends[e.how] || 0) + 1; if (e.winner !== null) won[['Stick', 'Twig'][e.winner]] = (won[['Stick', 'Twig'][e.winner]] || 0) + 1; } secs += t; len.push(t); if (k <= verb) console.log('  ', L.join(' → '));
+  }
+  console.log(`\n${name}: ${(secs / n).toFixed(1)} s on average (shortest ${Math.min(...len).toFixed(0)}, longest ${Math.max(...len).toFixed(0)}), ended by`, ends, 'won by', won, stuck ? 'NEVER ENDED ' + stuck + '\n' + over30[0] : '');
+  console.log('  thrown', Object.entries(c.thrown).map(x => x.join(' ')).join(', '), '\n  landed', Object.entries(c.landed).map(x => x.join(' ')).join(', '), '| blocked', c.blocked, '| knockdowns', falls, '| seconds spent', Object.entries(modes).map(([k, v]) => k + ' ' + v.toFixed(0)).join(', '));
+  gaps.sort((x, y) => x - y); arms.sort((x, y) => x - y); console.log(`  looks like a fight? usually ${gaps[gaps.length >> 1].toFixed(2)} m apart, on top of each other ${Math.round(close / gaps.length * 100)}% of the time, arm ${Math.round(arms[arms.length >> 1] * 100)}% straight when a punch lands`);
+}

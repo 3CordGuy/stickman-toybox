@@ -1,0 +1,13 @@
+// Food: do they see it, get to it, eat it, and does it help?   node test/food.mjs [failures to print]
+import { load, DT } from './load.mjs';
+const verb = +process.argv[2] || 0;
+const run = (name, n, setup, ok, T = 25) => { let y = 0, t = 0; const bad = []; for (let k = 1; k <= n; k++) { const s = load(k * 43), a = s.men[0], b = s.addMan(6.7); a.place(5, 0); b.place(8, 0); for (let i = 0; i < 1.3 / DT; i++) s.step(DT); s.events.length = 0; const c = setup(s, a, b, k) || {}; c.ev = []; const t0 = s.time, L = []; let last = '', d = 0; for (let i = 0; i < T / DT && !d; i++) { s.step(DT); c.ev.push(...s.events); s.events.length = 0; const q = s.men.map(m => m.B.st + ':' + m.B.act.name + (m.B.act.mode ? '.' + m.B.act.mode : '')).join(' | '); if (q !== last) { L.push((s.time - t0).toFixed(1) + ' ' + q); last = q; } d = ok(s, a, b, c); } if (d) { y++; t += s.time - t0; } else bad.push('   #' + k + ' ' + L.slice(0, 9).join(' → ')); } console.log(name.padEnd(46), `${y}/${n}`.padEnd(7), (t / (y || 1)).toFixed(1) + ' s'); if (verb) console.log(bad.slice(0, verb).join('\n')); };
+const eaten = c => c.ev.filter(e => e.type === 'bite').length >= 3, solo = (s, b) => s.removeMan(b);
+run('in front of him', 16, (s, a, b) => { solo(s, b); if (a.f < 0) a.setFacing(1); s.addFood(7.3, .3); }, (s, a, b, c) => eaten(c));
+run('behind a crate: he has to notice it first', 16, (s, a, b) => { solo(s, b); if (a.f < 0) a.setFacing(1); s.addCrate(6.6, .345).setAngle(0); s.addFood(7.6, .2); }, (s, a, b, c) => eaten(c), 45);
+run('up on the platform, from the floor', 16, (s, a, b) => { solo(s, b); s.addLadder(7.9, 1.675); s.addFood(6.4, 2.7); }, (s, a, b, c) => eaten(c), 60);
+run('two of them, one sandwich', 16, (s, a, b) => { s.addFood(6.5, .3, 'sandwich'); }, (s, a, b, c) => eaten(c));
+run('heals: hurt and tired to better', 16, (s, a, b) => { solo(s, b); a.B.hp = .3; a.B.sta = .2; if (a.f < 0) a.setFacing(1); s.addFood(7, .3, 'sandwich'); }, (s, a, b, c) => eaten(c) && a.B.hp > .65 && a.B.sta > .65);
+run('mid-fight, somebody goes for it', 16, (s, a, b) => { s.bond.v = -.6; a.social.fight.start(b, false); a.B.hp = b.B.hp = .5; s.addFood(6.5, .3, 'burger'); }, (s, a, b, c) => c.ev.some(e => e.type === 'bite'));
+run('friends: the last bite is shared', 16, (s, a, b) => { s.bond.v = .7; a.B.fightCd = b.B.fightCd = 99; b.place(6, 0); s.addFood(5.6, .3); }, (s, a, b, c) => c.ev.some(e => e.key === 'shareFood'));
+run('fed by hand', 16, (s, a, b) => { solo(s, b); const f = s.addFood(7, 1.6); s.grabAt(7, 1.6, .2); return { f, tick: 0 }; }, (s, a, b, c) => { const h = a.headPos(); if (s.grab) s.moveGrab(h.x + a.f * .3, h.y); return eaten(c); });
