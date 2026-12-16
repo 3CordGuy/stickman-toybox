@@ -34,6 +34,7 @@ const WORTH = {
   monkey:   { fun: 0.45, pride: 0.4, risk: 0.2, effort: 0.45, icon: 'star' },
   shimmy:   { pride: 0.5, fun: 0.3, risk: 0.25, effort: 0.5, icon: 'star' },
   swing:    { fun: 1, risk: 0.3, effort: 0.25, icon: 'star' },
+  trapeze:  { fun: 1.15, pride: 0.9, risk: 0.45, effort: 0.3, icon: 'star' },
   tarzan:   { fun: 1, pride: 0.6, risk: 0.35, effort: 0.2, icon: 'star' },
   // what he can do anywhere
   floor:    { rest: 0.6, icon: 'sleep' },
@@ -161,6 +162,7 @@ function createWants(a) {
     return s - o.far * 0.008 - (w.effort || 0) * N.rest ** 2 * 0.35 - (w.risk || 0) * (N.calm * 0.5 + Math.max(0, ego.fear - 0.6) * 0.14);
   }
   function choose() {
+    if (roper.eager()) return;
     // did the last thing help? if not, he's off it for a while
     if (B.quest) { const q = B.quest, got = q.had - (N[q.why] || 0); if (N[q.why] !== undefined && got < q.hoped * 0.2) stale[q.key] = Math.min(1.5, (stale[q.key] || 0) + 0.45); B.quest = null; }
     const all = survey(); for (const o of all) o.s = score(o) + rand(0, 0.025); all.sort((x, y) => y.s - x.s); B.options = all.slice(0, 6).map(o => ({ verb: o.verb, why: o.why, s: o.s }));

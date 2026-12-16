@@ -1315,7 +1315,7 @@ function createMan(W, id, spawnX) {
   function fall(dt) {
     const f = man.f, T = sim.time, s = shoulderPos();
     B.jumping = Math.max(0, (B.jumping || 0) - dt); B.noStand = Math.max(0, (B.noStand || 0) - dt); B.hop = Math.max(0, (B.hop || 0) - dt);
-    B.ropeCd = Math.max(0, (B.ropeCd || 0) - dt); if (B.ropeJump && B.t > 1) B.ropeJump = B.ropePlan = null; if (roper.snatch()) return;
+    B.ropeCd = Math.max(0, (B.ropeCd || 0) - dt); if (B.ropeJump && B.t > (B.ropePlan && B.ropePlan.hop ? 1.5 : 1)) B.ropeJump = B.ropePlan = null; if (roper.snatch()) return;
     const alive = B.limpT <= 0 && B.koT <= 0;
     const airborne = !B.anyTouch; if (B.t < 0.02) B.peak = B.com.y; B.peak = Math.max(B.peak || 0, B.com.y);
     B.airT = airborne ? B.airT + dt : 0;

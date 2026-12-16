@@ -60,6 +60,7 @@ They run without a browser and take seconds to a minute each.
     node stickman/test/arenas.mjs all 3   # can they get from every level to every other?
     node stickman/test/rope.mjs 1         # tightrope, hand over hand, climbing, swinging, catching it
     node stickman/test/vine.mjs 1         # a rope with one end cut: leaping for it, swinging, getting across
+    node stickman/test/trapeze.mjs 1      # jumping from one hanging rope to the next
     node stickman/test/food.mjs 1         # do they see it, reach it, eat it, share it?
     node stickman/test/fight-button.mjs   # does "Fight!" always start one?
     node stickman/test/sit.mjs            # sitting down and getting up
